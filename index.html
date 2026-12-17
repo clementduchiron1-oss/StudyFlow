@@ -12,13 +12,13 @@
   <header class="app-header">
     <div>
       <h1>StudyFlow</h1>
-      <p class="subtitle">BUT GB SEE • Révision active</p>
+      <p class="subtitle">BUT GB SEE • Anti-TikTok</p>
     </div>
     <div class="xp-pill" id="header-xp">0 XP</div>
   </header>
 
   <main>
-    <!-- ACCUEIL -->
+    <!-- 1. ACCUEIL -->
     <section id="screen-home" class="screen active">
       <div class="card hero-card">
         <p class="eyebrow">Tableau de bord</p>
@@ -38,7 +38,7 @@
           </div>
         </div>
         <div class="action-row">
-          <button type="button" class="btn-primary" onclick="switchTab('fiches')">Mes fiches</button>
+          <button type="button" class="btn-primary" onclick="switchTab('fiches')">Ouvrir mes fiches</button>
           <button type="button" class="btn-secondary" onclick="switchTab('import')">+ Importer</button>
         </div>
       </div>
@@ -47,28 +47,30 @@
         <h3>Raccourcis rapides</h3>
         <div class="quick-grid">
           <button type="button" class="quick-tile" onclick="switchTab('quiz')">
-            <strong>Quiz</strong>
+            <strong>Quiz rapide</strong>
             <span>+10 XP / bonne rép.</span>
           </button>
           <button type="button" class="quick-tile" onclick="switchTab('flashcards')">
             <strong>Flashcards</strong>
-            <span>À revoir ou +5 XP</span>
+            <span>+5 XP / carte vue</span>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- FICHES (Liste -> Détail) -->
+    <!-- 2. FICHES (Liste -> Détail) -->
     <section id="screen-fiches" class="screen">
+      <!-- Vue Liste -->
       <div id="fiches-list-view">
         <div class="section-head">
           <h2>Mes Fiches</h2>
-          <button type="button" class="btn-inline" onclick="switchTab('import')">+ Importer</button>
+          <button type="button" class="btn-inline" onclick="switchTab('import')">+ Ajouter</button>
         </div>
-        <p class="muted" style="margin-bottom:12px;">Sélectionne un chapitre pour ouvrir sa fiche. Tu peux renseigner ou modifier la ressource à la main.</p>
+        <p class="muted" style="margin-bottom:12px;">Touche une fiche pour l'ouvrir. Tu peux modifier la ressource directement sur chaque carte.</p>
         <div id="fiches-list" class="fiches-list"></div>
       </div>
 
+      <!-- Vue Détail (écran séparé) -->
       <div id="fiches-detail-view" class="hidden">
         <div class="detail-topbar">
           <button type="button" class="btn-back" onclick="closeFicheDetail()">← Retour aux fiches</button>
@@ -78,7 +80,7 @@
       </div>
     </section>
 
-    <!-- QUIZ -->
+    <!-- 3. QUIZ -->
     <section id="screen-quiz" class="screen">
       <div class="section-head">
         <h2>Quiz</h2>
@@ -87,7 +89,7 @@
       <div id="quiz-container" class="card"></div>
     </section>
 
-    <!-- FLASHCARDS -->
+    <!-- 4. FLASHCARDS -->
     <section id="screen-flashcards" class="screen">
       <div class="section-head">
         <h2>Flashcards</h2>
@@ -96,21 +98,21 @@
       <div id="flashcards-container"></div>
     </section>
 
-    <!-- IMPORTER -->
+    <!-- 5. IMPORTER -->
     <section id="screen-import" class="screen">
       <div class="card">
         <h2>Importer un cours</h2>
-        <p class="muted">1) Copie le prompt BUT GB SEE, 2) envoie-le avec ta photo à ChatGPT ou Gemini, 3) colle le JSON ici.</p>
+        <p class="muted">1) Copie le prompt, 2) envoie-le avec ta photo à ChatGPT ou Gemini, 3) colle le JSON ici.</p>
 
         <button type="button" class="btn-secondary btn-full" onclick="copyPrompt()" style="margin:12px 0;">
           Copier le prompt BUT GB SEE
         </button>
 
-        <label class="field-label" for="import-resource">Ressource BUT GB (saisie manuelle ou auto)</label>
-        <input id="import-resource" type="text" class="text-input" placeholder="Ex : R1.01 Biologie, R1.02 Chimie..." />
+        <label class="field-label" for="import-resource">Ressource BUT GB (optionnel, ex. R1.01 Biologie)</label>
+        <input id="import-resource" type="text" class="text-input" placeholder="Ex : R1.01 Biologie cellulaire" />
 
         <label class="field-label" for="import-json">JSON généré par l'IA</label>
-        <textarea id="import-json" class="json-input" rows="8" placeholder="Colle ici le bloc JSON renvoyé par l'IA..."></textarea>
+        <textarea id="import-json" class="json-input" rows="8" placeholder='Colle ici le JSON renvoyé par ChatGPT/Gemini...'></textarea>
 
         <button type="button" class="btn-primary btn-full" onclick="importChapterJSON()">
           Importer dans StudyFlow
@@ -119,7 +121,7 @@
       </div>
     </section>
 
-    <!-- STATS -->
+    <!-- 6. STATS -->
     <section id="screen-stats" class="screen">
       <div class="card">
         <h2>Mes Statistiques</h2>
