@@ -3,104 +3,138 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StudyFlow — BUT GB SEE</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body {
-      background: radial-gradient(circle at top right, #1e1b4b, #09090b 65%);
-      color: #f4f4f5;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 24px 16px;
-    }
-    .container { width: 100%; max-width: 440px; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-    .logo { font-size: 1.4rem; font-weight: 800; background: linear-gradient(90deg, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .badge { background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.4); color: #d8b4fe; padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
-    .card {
-      background: rgba(24, 24, 27, 0.88);
-      border: 1px solid rgba(139, 92, 246, 0.25);
-      border-radius: 20px;
-      padding: 20px;
-      margin-bottom: 16px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-    }
-    .card h2 { font-size: 1.05rem; margin-bottom: 8px; color: #e4e4e7; }
-    .card p { font-size: 0.9rem; color: #a1a1aa; line-height: 1.5; margin-bottom: 16px; }
-    .progress-bar { background: #27272a; height: 10px; border-radius: 999px; overflow: hidden; margin-bottom: 8px; }
-    .progress-fill { width: 30%; height: 100%; background: linear-gradient(90deg, #9333ea, #2563eb); transition: width 0.3s ease; }
-    .stats-row { display: flex; justify-content: space-between; font-size: 0.8rem; color: #a1a1aa; }
-    .btn-primary {
-      width: 100%;
-      padding: 15px;
-      border: none;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #7c3aed, #2563eb);
-      color: white;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 4px 20px rgba(124, 58, 237, 0.4);
-    }
-    .btn-secondary {
-      width: 100%;
-      padding: 13px;
-      margin-top: 10px;
-      border: 1px solid #3f3f46;
-      border-radius: 14px;
-      background: #18181b;
-      color: #e4e4e7;
-      font-size: 0.92rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .feedback { margin-top: 12px; font-size: 0.85rem; color: #93c5fd; min-height: 20px; }
-  </style>
+  <title>StudyFlow</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="logo">StudyFlow</div>
-      <div class="badge" id="xpBadge">🔥 1 j · 30 XP</div>
-    </header>
-
-    <div class="card">
-      <h2>Objectif anti-TikTok du jour</h2>
-      <p>Remplace un scroll par 2 minutes de révision active sur tes cours de BUT GB SEE.</p>
-      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-      <div class="stats-row"><span id="notionsText">3 / 10 notions revues</span><span id="pctText">30 %</span></div>
+  <header class="topbar">
+    <div class="brand">StudyFlow</div>
+    <div class="status-pill" id="xpDisplay">
+      <span class="status-dot"></span>
+      <span>1j • 0 XP</span>
     </div>
+  </header>
 
-    <div class="card">
-      <h2>Session express</h2>
-      <p>Lance une série rapide tirée strictement de tes PDF de cours, avec référence au document.</p>
-      <button class="btn-primary" onclick="lancerPause()">▶ Pause cerveau (2 min)</button>
-      <button class="btn-secondary" onclick="afficherInfoImport()">+ Importer un cours (PDF)</button>
-      <div class="feedback" id="feedbackBox"></div>
-    </div>
-  </div>
+  <main>
+    <section id="screen-home" class="screen active">
+      <div class="card">
+        <h2 class="card-title">Objectif anti-TikTok du jour</h2>
+        <p class="card-sub">Remplace un scroll par 2 minutes de révision active sur tes cours de BUT GB SEE.</p>
+        <div class="progress-track">
+          <div class="progress-fill" id="goalProgressFill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="goalNotionsText">0 / 10 notions revues</span>
+          <span id="goalPercentText">0 %</span>
+        </div>
+      </div>
 
-  <script>
-    let xp = 30;
-    let notions = 3;
-    const objectif = 10;
+      <div class="card">
+        <h2 class="card-title">Session express</h2>
+        <p class="card-sub">Lance une série rapide tirée strictement de tes cours et du programme BUT GB SEE.</p>
 
-    function lancerPause() {
-      xp += 15;
-      notions = Math.min(objectif, notions + 1);
-      const pct = Math.round((notions / objectif) * 100);
-      document.getElementById('xpBadge').textContent = `🔥 1 j · ${xp} XP`;
-      document.getElementById('progressFill').style.width = `${pct}%`;
-      document.getElementById('notionsText').textContent = `${notions} / ${objectif} notions revues`;
-      document.getElementById('pctText').textContent = `${pct} %`;
-      document.getElementById('feedbackBox').textContent = 'Bien joué : +15 XP et +1 notion validée sans ouvrir TikTok.';
-    }
+        <button type="button" class="btn-primary" onclick="startBrainPause()">▶ Pause cerveau (2 min)</button>
+        <button type="button" class="btn-secondary" onclick="switchTab('fiches')">Consulter les Fiches</button>
+        <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="switchTab('quiz')">Lancer le Quiz</button>
+        <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="switchTab('flashcards')">Réviser les Flashcards</button>
+        <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="switchTab('import')">+ Importer un chapitre en photo</button>
 
-    function afficherInfoImport() {
-      document.getElementById('feedbackBox').textContent = 'Import PDF prévu dès les prochaines séances (avec respect strict du cours).';
-    }
-  </script>
+        <div id="pausePanel" class="pause-box" style="display:none;">
+          <div id="pauseTimerText" style="font-weight:700;color:var(--accent-violet);">Pause active : 02:00</div>
+          <div style="color:var(--muted);margin:4px 0 10px;">Respire, décroche de l'écran, puis valide ta pause.</div>
+          <button type="button" class="btn-inline primary-sm" onclick="completeBrainPause()">Valider la pause (+10 XP)</button>
+        </div>
+
+        <div class="helper-note" id="pauseMsg">
+          Astuce : bonne réponse = +15 XP, réponse partielle = +5 XP, flashcard maîtrisée = +5 XP.
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-fiches" class="screen">
+      <div class="card" id="fichesContainer"></div>
+    </section>
+
+    <section id="screen-quiz" class="screen">
+      <div class="card" id="quizContainer"></div>
+    </section>
+
+    <section id="screen-flashcards" class="screen">
+      <div class="card" id="flashcardsContainer"></div>
+    </section>
+
+    <section id="screen-import" class="screen">
+      <div class="card">
+        <h2 class="card-title">1. Prendre ou choisir les pages du chapitre</h2>
+        <p class="card-sub">
+          Depuis ton téléphone, prends tes pages de cours en photo ou sélectionne plusieurs images, puis copie le prompt BUT GB SEE.
+        </p>
+
+        <label for="photoInput" class="btn-secondary" style="display:block;text-align:center;margin-bottom:10px;">
+          📷 Prendre en photo / Choisir des images
+        </label>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" multiple onchange="handlePhotoSelection(event)" style="display:none;" />
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" class="btn-inline primary-sm" onclick="copyButGbPrompt()">Copier le prompt BUT GB SEE</button>
+          <button type="button" class="btn-inline" onclick="clearSelectedPhotos()">Vider les photos</button>
+        </div>
+
+        <div id="photoCountText" class="helper-note">Aucune photo sélectionnée pour le moment.</div>
+        <div id="photoPreviewGrid" class="photo-grid"></div>
+        <div id="promptCopyStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">2. Importer le JSON généré</h2>
+        <p class="card-sub">
+          Colle ici le bloc JSON généré à partir de tes photos (fiche structurée, compléments BUT GB SEE, QCM et flashcards).
+        </p>
+
+        <textarea id="importJsonInput" rows="10" placeholder='Colle ici ton JSON généré...'></textarea>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+          <button type="button" class="btn-inline primary-sm" onclick="importChapterData()">Importer dans StudyFlow</button>
+          <button type="button" class="btn-inline" onclick="fillImportExample()">Charger un exemple</button>
+          <button type="button" class="btn-inline" onclick="clearImportInput()">Effacer</button>
+        </div>
+
+        <div id="importFeedback"></div>
+
+        <div class="helper-note" id="importSummary" style="margin-top:16px;">
+          Contenu enregistré : 0 chapitre importé, 0 question ajoutée, 0 flashcard.
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-stats" class="screen">
+      <div class="card">
+        <h2 class="card-title">Progression</h2>
+        <p class="card-sub">Suivi de tes sessions et contenus StudyFlow.</p>
+        <p style="margin:6px 0;font-size:0.95rem;">XP total : <strong id="statsXp">0</strong></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Questions traitées dans cette série : <strong id="statsAnswered">0</strong> / <span id="statsTotal">0</span></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Bonnes réponses dans cette série : <strong id="statsCorrect">0</strong></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Flashcards maîtrisées : <strong id="statsFlashcardsMastered">0</strong> / <span id="statsFlashcardsTotal">0</span></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Chapitres / Fiches importés : <strong id="statsChapters">0</strong></p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button type="button" class="btn-inline" onclick="restartSeries(true)">Nouvelle série mélangée</button>
+          <button type="button" class="btn-inline" onclick="resetFlashcardsProgress()">Réinitialiser les flashcards</button>
+          <button type="button" class="btn-inline" onclick="resetAll()">Tout réinitialiser</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button type="button" id="nav-home" class="active" onclick="switchTab('home')">Accueil</button>
+    <button type="button" id="nav-fiches" onclick="switchTab('fiches')">Fiches</button>
+    <button type="button" id="nav-quiz" onclick="switchTab('quiz')">Quiz</button>
+    <button type="button" id="nav-flashcards" onclick="switchTab('flashcards')">Flashcards</button>
+    <button type="button" id="nav-import" onclick="switchTab('import')">Importer</button>
+    <button type="button" id="nav-stats" onclick="switchTab('stats')">Stats</button>
+  </nav>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
