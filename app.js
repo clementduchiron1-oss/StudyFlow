@@ -5,29 +5,28 @@ const DEFAULT_CHAPTERS = [
     id: "exemple-bio-cell",
     title: "Exemple : La membrane plasmique",
     resource: "R1.01 Biologie",
-    summary: "La membrane plasmique sépare la cellule de son milieu extérieur et contrôle les échanges grâce à une bicouche phospholipidique.",
+    summary: "La membrane plasmique délimite la cellule et régule les échanges avec le milieu extérieur via une structure en mosaïque fluide.",
     keyPoints: [
-      "Bicouche lipidique : têtes hydrophiles vers l'extérieur, queues hydrophobes à l'intérieur.",
-      "Protéines transmembranaires : assurent le transport spécifique et la signalisation.",
-      "Perméabilité sélective : petites molécules apolaires passent librement, ions nécessitent des canaux."
+      "Bicouche phospholipidique : têtes polaires hydrophiles vers l'extérieur, chaînes hydrocarbonées hydrophobes au centre.",
+      "Protéines membranaires (intrinsèques, extrinsèques, canaux, transporteurs) : assurent échanges sélectifs, récepteurs et adhérence.",
+      "Échanges passifs (diffusion simple, diffusion facilitée selon le gradient) vs transport actif (consomme de l'ATP contre le gradient)."
     ],
     remember: [
-      "Mosaïque fluide = lipides + protéines en mouvement.",
-      "Transport passif = sans ATP (suit le gradient).",
-      "Transport actif = avec ATP (contre le gradient)."
+      "Modèle de la mosaïque fluide : lipides et protéines mobiles dans le plan de la membrane.",
+      "Osmose : mouvement d'eau d'un milieu hypotonique vers un milieu hypertonique à travers une membrane semi-perméable."
     ],
-    examTip: "Ne confonds pas diffusion facilitée (passive, avec protéine) et transport actif (consomme de l'ATP).",
+    examTip: "Ne confonds pas diffusion facilitée (passive, sans ATP) et transport actif (avec ATP, contre le gradient).",
     checkedPoints: [],
     flashcards: [
-      { front: "Quel est le rôle principal de la membrane plasmique ?", back: "Délimiter la cellule et contrôler les échanges avec le milieu extérieur." },
-      { front: "Le transport actif consomme-t-il de l'ATP ?", back: "Oui, car il va contre le gradient de concentration." }
+      { front: "Quel est le rôle de la membrane plasmique ?", back: "Délimiter la cellule et contrôler sélectivement les échanges." },
+      { front: "Quelle est la différence entre transport passif et actif ?", back: "Le transport actif consomme de l'ATP pour aller contre le gradient ; le transport passif suit le gradient sans ATP." }
     ],
     quiz: [
       {
         question: "Quelle partie d'un phospholipide est hydrophobe ?",
-        options: ["La tête polaire", "Les queues d'acides gras", "Le cholestérol uniquement", "Les glucides"],
+        options: ["La tête polaire", "Les queues d'acides gras", "Le groupement phosphate seul", "Les glucides de surface"],
         answer: 1,
-        explanation: "Les queues d'acides gras sont apolaires (hydrophobes) et se regroupent au cœur de la membrane."
+        explanation: "Les chaînes d'acides gras sont apolaires (hydrophobes) et s'orientent vers l'intérieur de la bicouche."
       }
     ]
   }
@@ -47,7 +46,7 @@ function getDefaultState() {
 let state = loadState();
 let currentFicheId = null;
 let quizState = { index: 0, answered: false, questions: [] };
-let fcState = { index: 0, flipped: false, cards: [] };
+let fcState = { index: 0, flipped: false, cards: [], mastered: 0 };
 
 function loadState() {
   try {
@@ -115,7 +114,7 @@ function updateHeadersAndStats() {
 function renderFichesList() {
   const container = document.getElementById("fiches-list");
   if (!state.chapters.length) {
-    container.innerHTML = `<div class="card"><p class="muted">Aucune fiche pour l'instant. Va dans <strong>Import</strong> pour ajouter ton premier cours.</p></div>`;
+    container.innerHTML = `<div class="card"><p class="muted">Aucune fiche enregistrée. Va dans <strong>Import</strong> pour ajouter un cours.</p></div>`;
     return;
   }
 
@@ -129,9 +128,7 @@ function renderFichesList() {
             <span class="${resClass}">${escapeHtml(resLabel)}</span>
             <div class="fiche-list-title">${escapeHtml(ch.title)}</div>
           </div>
-          <div class="fiche-card-actions">
-            <button type="button" class="icon-btn" onclick="editResource(event, '${escapeAttr(ch.id)}')">Ressource</button>
-          </div>
+          <button type="button" class="icon-btn" onclick="editResource(event, '${escapeAttr(ch.id)}')">Ressource</button>
         </div>
       `;
     })
@@ -162,7 +159,6 @@ function openFicheDetail(id) {
   const keyPoints = Array.isArray(ch.keyPoints) ? ch.keyPoints : [];
   const checkedCount = ch.checkedPoints.length;
   const pct = keyPoints.length ? Math.round((checkedCount / keyPoints.length) * 100) : 0;
-
   const rememberList = Array.isArray(ch.remember) ? ch.remember : [];
   const resLabel = ch.resource && ch.resource.trim() ? ch.resource.trim() : "Ressource à définir";
 
@@ -172,7 +168,7 @@ function openFicheDetail(id) {
       <h2>${escapeHtml(ch.title)}</h2>
       <div class="progress-wrap">
         <div class="progress-label">
-          <span>Points maîtrisés</span>
+          <span>Points validés</span>
           <strong>${checkedCount} / ${keyPoints.length} (${pct}%)</strong>
         </div>
         <div class="progress-bar">
@@ -182,12 +178,12 @@ function openFicheDetail(id) {
     </div>
 
     <div class="digest-block highlight">
-      <h3>⚡ L'essentiel en 30 secondes</h3>
-      <p>${escapeHtml(ch.summary || "Ajoute une synthèse dans ton JSON pour afficher ce bloc.")}</p>
+      <h3>⚡ L'essentiel du chapitre</h3>
+      <p>${escapeHtml(ch.summary || "Aucune synthèse renseignée.")}</p>
     </div>
 
     <div class="digest-block">
-      <h3>🎯 Points clés à valider</h3>
+      <h3>🎯 Points clés (détails complets)</h3>
       ${keyPoints.length
         ? keyPoints
             .map((pt, idx) => {
@@ -283,43 +279,42 @@ function launchChapterQuiz(id) {
 
 /* ====== IMPORT & PROMPT ====== */
 function copyPrompt() {
-  const promptText = `Tu es un tuteur expert pour un étudiant en 1re année de BUT Génie Biologique (parcours SEE).
-À partir de la photo de cours jointe, crée une fiche de révision digeste et ludique au format JSON strict suivant :
+  const promptText = `Tu es un tuteur expert pour un étudiant en BUT Génie Biologique (parcours SEE).
+À partir de la photo de cours jointe, produis une fiche complète, fidèle et digeste au format JSON strict suivant.
+Règle d'or : NE PERDS AUCUNE information importante de la photo (notions, définitions, classifications, mécanismes, chiffres/unités, exemples), mais rédige chaque élément de façon claire et structurée pour faciliter la révision active.
 
 {
-  "title": "Titre court et clair du chapitre",
-  "resource": "Ex: R1.01 Biologie cellulaire",
-  "summary": "Synthèse ultra-claire en 2 à 3 phrases maximum.",
+  "title": "Titre complet et clair du chapitre",
+  "resource": "Ressource BUT GB si visible ou déductible (ex: R1.01 Biologie)",
+  "summary": "Résumé clair couvrant l'idée générale et les grandes parties de la page.",
   "keyPoints": [
-    "Point clé 1 (court, max 1 ligne)",
-    "Point clé 2",
-    "Point clé 3"
+    "Chaque notion ou mécanisme important de la page avec ses détails essentiels (n'omets aucun point du cours)"
   ],
   "remember": [
-    "Définition ou formule courte à retenir par cœur"
+    "Définitions exactes, relations, formules ou critères à connaître par cœur"
   ],
-  "examTip": "Un piège classique d'examen ou un lien concret avec le BUT GB SEE.",
+  "examTip": "Points d'attention, confusions fréquentes ou liens concrets avec le BUT GB SEE.",
   "flashcards": [
-    { "front": "Question courte", "back": "Réponse concise" }
+    { "front": "Question précise", "back": "Réponse complète et concise" }
   ],
   "quiz": [
     {
-      "question": "Question QCM",
+      "question": "Question QCM basée sur le cours",
       "options": ["Choix A", "Choix B", "Choix C", "Choix D"],
       "answer": 0,
-      "explanation": "Explication courte de la bonne réponse"
+      "explanation": "Explication claire de la bonne réponse"
     }
   ]
 }
 
-IMPORTANT : Renvoie UNIQUEMENT le JSON dans un bloc de code Markdown (entouré de \`\`\`json et \`\`\`), sans aucun texte avant ni après, pour activer le bouton de copie rapide.`;
+IMPORTANT : Renvoie UNIQUEMENT le JSON dans un bloc de code Markdown (entouré de \`\`\`json et \`\`\`), sans texte avant ni après, afin d'activer le bouton Copier de l'IA.`;
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(promptText).then(() => {
-      setImportStatus("Prompt BUT GB SEE copié ! Envoie-le avec ta photo à ChatGPT ou Gemini.", false);
+      setImportStatus("Prompt BUT GB SEE copié ! Envoie-le avec ta photo à l'IA.", false);
     });
   } else {
-    alert("Copie manuelle non supportée ici. Essaie depuis Safari.");
+    alert("Copie manuelle non supportée ici. Utilise Safari.");
   }
 }
 
@@ -332,7 +327,6 @@ function importChapterJSON() {
     return;
   }
 
-  // Nettoie automatiquement les éventuelles balises ```json ... ```
   const cleaned = rawInput
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
@@ -342,7 +336,7 @@ function importChapterJSON() {
   try {
     const data = JSON.parse(cleaned);
     if (!data.title) {
-      setImportStatus("Le JSON doit contenir au minimum un champ \"title\".", true);
+      setImportStatus("Le JSON doit contenir un champ \"title\".", true);
       return;
     }
 
@@ -365,7 +359,7 @@ function importChapterJSON() {
     document.getElementById("import-resource").value = "";
     setImportStatus(`✅ "${newChapter.title}" importée (+20 XP) !`, false);
   } catch (e) {
-    setImportStatus("JSON invalide : vérifie que tu as bien copié tout le bloc entre { et }.", true);
+    setImportStatus("JSON invalide : vérifie que tu as bien copié tout le bloc JSON.", true);
   }
 }
 
@@ -475,10 +469,10 @@ function resetFlashcards() {
   let pool = [];
   state.chapters.forEach((c) => {
     if (filter === "all" || c.id === filter) {
-      (c.flashcards || []).forEach((fc) => pool.push(fc));
+      (c.flashcards || []).forEach((fc) => pool.push({ ...fc }));
     }
   });
-  fcState = { index: 0, flipped: false, cards: pool };
+  fcState = { index: 0, flipped: false, cards: pool, mastered: 0 };
   renderFlashcards();
 }
 
@@ -488,17 +482,31 @@ function renderFlashcards() {
     box.innerHTML = `<div class="card"><p class="muted">Aucune flashcard pour cette sélection.</p></div>`;
     return;
   }
+  if (fcState.index >= fcState.cards.length) {
+    box.innerHTML = `
+      <div class="card">
+        <h3>Session terminée !</h3>
+        <p class="muted" style="margin:8px 0 14px;">Flashcards maîtrisées : <strong>${fcState.mastered}</strong>.</p>
+        <button type="button" class="btn-primary btn-full" onclick="resetFlashcards()">Recommencer la session</button>
+      </div>
+    `;
+    return;
+  }
+
   const card = fcState.cards[fcState.index];
   box.innerHTML = `
-    <p class="muted" style="margin-bottom:8px;">Carte ${fcState.index + 1} / ${fcState.cards.length} (touche pour retourner)</p>
+    <p class="muted" style="margin-bottom:8px;">Carte ${fcState.index + 1} / ${fcState.cards.length}</p>
     <div class="flashcard-box" onclick="flipFlashcard()">
-      <div class="flashcard-side">${fcState.flipped ? "Réponse" : "Question"}</div>
+      <div class="flashcard-side">${fcState.flipped ? "Réponse" : "Question (touche pour retourner)"}</div>
       <div class="flashcard-text">${escapeHtml(fcState.flipped ? card.back : card.front)}</div>
     </div>
-    <div class="action-row">
-      <button type="button" class="btn-secondary" onclick="prevFlashcard()">← Précédente</button>
-      <button type="button" class="btn-primary" onclick="nextFlashcard()">Suivante (+5 XP)</button>
-    </div>
+    ${!fcState.flipped
+      ? `<button type="button" class="btn-primary btn-full" onclick="flipFlashcard()">Voir la réponse</button>`
+      : `<div class="action-row">
+           <button type="button" class="btn-danger-soft" style="flex:1;" onclick="markFlashcard(false)">À revoir</button>
+           <button type="button" class="btn-primary" style="flex:1;" onclick="markFlashcard(true)">Maîtrisée (+5 XP)</button>
+         </div>`
+    }
   `;
 }
 
@@ -507,18 +515,18 @@ function flipFlashcard() {
   renderFlashcards();
 }
 
-function prevFlashcard() {
-  if (!fcState.cards.length) return;
-  fcState.index = (fcState.index - 1 + fcState.cards.length) % fcState.cards.length;
-  fcState.flipped = false;
-  renderFlashcards();
-}
-
-function nextFlashcard() {
-  if (!fcState.cards.length) return;
+function markFlashcard(isMastered) {
+  const current = fcState.cards[fcState.index];
   state.fcReviewed += 1;
-  addXP(5);
-  fcState.index = (fcState.index + 1) % fcState.cards.length;
+  if (isMastered) {
+    fcState.mastered += 1;
+    addXP(5);
+  } else {
+    fcState.cards.push(current);
+    saveState();
+    updateHeadersAndStats();
+  }
+  fcState.index += 1;
   fcState.flipped = false;
   renderFlashcards();
 }

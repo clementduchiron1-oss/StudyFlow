@@ -6,7 +6,6 @@
   --muted: #64748b;
   --border: #e2e8f0;
   --primary: #4f46e5;
-  --primary-dark: #4338ca;
   --success: #059669;
   --success-bg: #ecfdf5;
   --warning: #b45309;
@@ -247,7 +246,7 @@ main {
   color: var(--muted);
 }
 
-/* Liste de fiches (Titre + Ressource) */
+/* Liste Fiches (Titre + Ressource uniquement) */
 .fiches-list {
   display: flex;
   flex-direction: column;
@@ -264,11 +263,6 @@ main {
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  transition: transform 0.1s ease;
-}
-
-.fiche-list-card:active {
-  transform: scale(0.99);
 }
 
 .fiche-list-info {
@@ -298,12 +292,6 @@ main {
   color: var(--text);
 }
 
-.fiche-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .icon-btn {
   border: 1px solid var(--border);
   background: var(--bg);
@@ -315,7 +303,7 @@ main {
   cursor: pointer;
 }
 
-/* Détail de la fiche (digeste & ludique) */
+/* Détail Fiche */
 .detail-topbar {
   display: flex;
   justify-content: space-between;
@@ -332,7 +320,7 @@ main {
 }
 
 .fiche-hero h2 {
-  font-size: 1.3rem;
+  font-size: 1.28rem;
   margin: 6px 0 8px;
 }
 
@@ -372,9 +360,6 @@ main {
 .digest-block h3 {
   font-size: 0.95rem;
   margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .digest-block.highlight {
@@ -540,7 +525,7 @@ main {
 }
 
 .flashcard-text {
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   font-weight: 600;
 }
 
