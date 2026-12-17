@@ -2,140 +2,124 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StudyFlow</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="app-header">
-    <div>
-      <h1>StudyFlow</h1>
-      <p class="subtitle">BUT GB SEE • Anti-TikTok</p>
+  <header class="topbar">
+    <div class="brand">StudyFlow</div>
+    <div class="status-pill" id="xpDisplay">
+      <span class="status-dot"></span>
+      <span>1j • 0 XP</span>
     </div>
-    <div class="xp-pill" id="header-xp">0 XP</div>
   </header>
 
   <main>
-    <!-- 1. ACCUEIL -->
     <section id="screen-home" class="screen active">
-      <div class="card hero-card">
-        <p class="eyebrow">Tableau de bord</p>
-        <h2>Prêt pour ta session ?</h2>
-        <div class="kpi-grid">
-          <div class="kpi-box">
-            <span class="kpi-value" id="home-xp">0</span>
-            <span class="kpi-label">XP total</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-value" id="home-streak">0</span>
-            <span class="kpi-label">Série (j)</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-value" id="home-chapters">0</span>
-            <span class="kpi-label">Fiches</span>
-          </div>
+      <div class="card">
+        <h2 class="card-title">Objectif anti-TikTok du jour</h2>
+        <p class="card-sub">Remplace un scroll par 2 minutes de révision active sur tes cours de BUT GB SEE.</p>
+        <div class="progress-track">
+          <div class="progress-fill" id="goalProgressFill"></div>
         </div>
-        <div class="action-row">
-          <button type="button" class="btn-primary" onclick="switchTab('fiches')">Ouvrir mes fiches</button>
-          <button type="button" class="btn-secondary" onclick="switchTab('import')">+ Importer</button>
+        <div class="progress-meta">
+          <span id="goalNotionsText">0 / 10 notions revues</span>
+          <span id="goalPercentText">0 %</span>
         </div>
       </div>
 
       <div class="card">
-        <h3>Raccourcis rapides</h3>
-        <div class="quick-grid">
-          <button type="button" class="quick-tile" onclick="switchTab('quiz')">
-            <strong>Quiz rapide</strong>
-            <span>+10 XP / bonne rép.</span>
-          </button>
-          <button type="button" class="quick-tile" onclick="switchTab('flashcards')">
-            <strong>Flashcards</strong>
-            <span>+5 XP / carte vue</span>
-          </button>
+        <h2 class="card-title">Session express</h2>
+        <p class="card-sub">Lance une série rapide tirée strictement de tes cours et du programme BUT GB SEE.</p>
+
+        <button type="button" class="btn-primary" onclick="startBrainPause()">▶ Pause cerveau (2 min)</button>
+        <button type="button" class="btn-secondary" onclick="switchTab('fiches')">Consulter les Fiches</button>
+        <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="switchTab('quiz')">Lancer le Quiz</button>
+        <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="switchTab('flashcards')">Réviser les Flashcards</button>
+        <button type="button" class="btn-secondary" style="margin-top:10px;" onclick="switchTab('import')">+ Importer un chapitre en photo</button>
+
+        <div id="pausePanel" class="pause-box" style="display:none;">
+          <div id="pauseTimerText" style="font-weight:700;color:var(--accent-violet);">Pause active : 02:00</div>
+          <div style="color:var(--muted);margin:4px 0 10px;">Respire, décroche de l'écran, puis valide ta pause.</div>
+          <button type="button" class="btn-inline primary-sm" onclick="completeBrainPause()">Valider la pause (+10 XP)</button>
+        </div>
+
+        <div class="helper-note" id="pauseMsg">
+          Astuce : bonne réponse = +15 XP, réponse partielle = +5 XP, flashcard maîtrisée = +5 XP.
         </div>
       </div>
     </section>
 
-    <!-- 2. FICHES (Liste -> Détail) -->
     <section id="screen-fiches" class="screen">
-      <!-- Vue Liste -->
-      <div id="fiches-list-view">
-        <div class="section-head">
-          <h2>Mes Fiches</h2>
-          <button type="button" class="btn-inline" onclick="switchTab('import')">+ Ajouter</button>
-        </div>
-        <p class="muted" style="margin-bottom:12px;">Touche une fiche pour l'ouvrir. Tu peux modifier la ressource directement sur chaque carte.</p>
-        <div id="fiches-list" class="fiches-list"></div>
-      </div>
-
-      <!-- Vue Détail (écran séparé) -->
-      <div id="fiches-detail-view" class="hidden">
-        <div class="detail-topbar">
-          <button type="button" class="btn-back" onclick="closeFicheDetail()">← Retour aux fiches</button>
-          <button type="button" class="btn-danger-soft" onclick="deleteCurrentFiche()">Supprimer</button>
-        </div>
-        <div id="fiche-detail-content"></div>
-      </div>
+      <div class="card" id="fichesContainer"></div>
     </section>
 
-    <!-- 3. QUIZ -->
     <section id="screen-quiz" class="screen">
-      <div class="section-head">
-        <h2>Quiz</h2>
-        <select id="quiz-chapter-filter" class="select-compact" onchange="resetQuiz()"></select>
-      </div>
-      <div id="quiz-container" class="card"></div>
+      <div class="card" id="quizContainer"></div>
     </section>
 
-    <!-- 4. FLASHCARDS -->
     <section id="screen-flashcards" class="screen">
-      <div class="section-head">
-        <h2>Flashcards</h2>
-        <select id="fc-chapter-filter" class="select-compact" onchange="resetFlashcards()"></select>
-      </div>
-      <div id="flashcards-container"></div>
+      <div class="card" id="flashcardsContainer"></div>
     </section>
 
-    <!-- 5. IMPORTER -->
     <section id="screen-import" class="screen">
       <div class="card">
-        <h2>Importer un cours</h2>
-        <p class="muted">1) Copie le prompt, 2) envoie-le avec ta photo à ChatGPT ou Gemini, 3) colle le JSON ici.</p>
+        <h2 class="card-title">1. Prendre ou choisir les pages du chapitre</h2>
+        <p class="card-sub">
+          Depuis ton téléphone, prends tes pages de cours en photo ou sélectionne plusieurs images, puis copie le prompt BUT GB SEE.
+        </p>
 
-        <button type="button" class="btn-secondary btn-full" onclick="copyPrompt()" style="margin:12px 0;">
-          Copier le prompt BUT GB SEE
-        </button>
+        <label for="photoInput" class="btn-secondary" style="display:block;text-align:center;margin-bottom:10px;">
+          📷 Prendre en photo / Choisir des images
+        </label>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" multiple onchange="handlePhotoSelection(event)" style="display:none;" />
 
-        <label class="field-label" for="import-resource">Ressource BUT GB (optionnel, ex. R1.01 Biologie)</label>
-        <input id="import-resource" type="text" class="text-input" placeholder="Ex : R1.01 Biologie cellulaire" />
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" class="btn-inline primary-sm" onclick="copyButGbPrompt()">Copier le prompt BUT GB SEE</button>
+          <button type="button" class="btn-inline" onclick="clearSelectedPhotos()">Vider les photos</button>
+        </div>
 
-        <label class="field-label" for="import-json">JSON généré par l'IA</label>
-        <textarea id="import-json" class="json-input" rows="8" placeholder='Colle ici le JSON renvoyé par ChatGPT/Gemini...'></textarea>
+        <div id="photoCountText" class="helper-note">Aucune photo sélectionnée pour le moment.</div>
+        <div id="photoPreviewGrid" class="photo-grid"></div>
+        <div id="promptCopyStatus"></div>
+      </div>
 
-        <button type="button" class="btn-primary btn-full" onclick="importChapterJSON()">
-          Importer dans StudyFlow
-        </button>
-        <p id="import-status" class="status-msg"></p>
+      <div class="card">
+        <h2 class="card-title">2. Importer le JSON généré</h2>
+        <p class="card-sub">
+          Colle ici le bloc JSON généré à partir de tes photos (fiche structurée, compléments BUT GB SEE, QCM et flashcards).
+        </p>
+
+        <textarea id="importJsonInput" rows="10" placeholder='Colle ici ton JSON généré...'></textarea>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+          <button type="button" class="btn-inline primary-sm" onclick="importChapterData()">Importer dans StudyFlow</button>
+          <button type="button" class="btn-inline" onclick="fillImportExample()">Charger un exemple</button>
+          <button type="button" class="btn-inline" onclick="clearImportInput()">Effacer</button>
+        </div>
+
+        <div id="importFeedback"></div>
+
+        <div class="helper-note" id="importSummary" style="margin-top:16px;">
+          Contenu enregistré : 0 chapitre importé, 0 question ajoutée, 0 flashcard.
+        </div>
       </div>
     </section>
 
-    <!-- 6. STATS -->
     <section id="screen-stats" class="screen">
       <div class="card">
-        <h2>Mes Statistiques</h2>
-        <div class="stats-list">
-          <div class="stat-row"><span>XP Total</span><strong id="stat-xp">0</strong></div>
-          <div class="stat-row"><span>Niveau</span><strong id="stat-level">1</strong></div>
-          <div class="stat-row"><span>Fiches enregistrées</span><strong id="stat-chapters">0</strong></div>
-          <div class="stat-row"><span>Questions répondues</span><strong id="stat-quiz-total">0</strong></div>
-          <div class="stat-row"><span>Bonnes réponses</span><strong id="stat-quiz-correct">0</strong></div>
-          <div class="stat-row"><span>Flashcards révisées</span><strong id="stat-fc-reviewed">0</strong></div>
-        </div>
-        <div class="action-row" style="margin-top:16px;">
-          <button type="button" class="btn-secondary" onclick="exportBackup()">Exporter sauvegarde</button>
-          <button type="button" class="btn-danger-soft" onclick="resetAllData()">Réinitialiser</button>
+        <h2 class="card-title">Progression</h2>
+        <p class="card-sub">Suivi de tes sessions et contenus StudyFlow.</p>
+        <p style="margin:6px 0;font-size:0.95rem;">XP total : <strong id="statsXp">0</strong></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Questions traitées dans cette série : <strong id="statsAnswered">0</strong> / <span id="statsTotal">0</span></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Bonnes réponses dans cette série : <strong id="statsCorrect">0</strong></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Flashcards maîtrisées : <strong id="statsFlashcardsMastered">0</strong> / <span id="statsFlashcardsTotal">0</span></p>
+        <p style="margin:6px 0;font-size:0.95rem;">Chapitres / Fiches importés : <strong id="statsChapters">0</strong></p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button type="button" class="btn-inline" onclick="restartSeries(true)">Nouvelle série mélangée</button>
+          <button type="button" class="btn-inline" onclick="resetFlashcardsProgress()">Réinitialiser les flashcards</button>
+          <button type="button" class="btn-inline" onclick="resetAll()">Tout réinitialiser</button>
         </div>
       </div>
     </section>
@@ -145,8 +129,8 @@
     <button type="button" id="nav-home" class="active" onclick="switchTab('home')">Accueil</button>
     <button type="button" id="nav-fiches" onclick="switchTab('fiches')">Fiches</button>
     <button type="button" id="nav-quiz" onclick="switchTab('quiz')">Quiz</button>
-    <button type="button" id="nav-flashcards" onclick="switchTab('flashcards')">Flash</button>
-    <button type="button" id="nav-import" onclick="switchTab('import')">Import</button>
+    <button type="button" id="nav-flashcards" onclick="switchTab('flashcards')">Flashcards</button>
+    <button type="button" id="nav-import" onclick="switchTab('import')">Importer</button>
     <button type="button" id="nav-stats" onclick="switchTab('stats')">Stats</button>
   </nav>
 
