@@ -1,73 +1,65 @@
-const STORAGE_KEY = "studyflow_biocell_v2";
+const STORAGE_KEY = "studyflow_state_v2";
 
-let state = loadState();
-let selectedChoiceIndices = [];
-let pauseInterval = null;
-let pauseSecondsLeft = 120;
-let selectedPhotoFiles = [];
-let flashcardFlipped = false;
+const DEFAULT_CHAPTERS = [
+  {
+    id: "exemple-bio-cell",
+    title: "Exemple : La membrane plasmique",
+    resource: "R1.01 Biologie",
+    summary: "La membrane plasmique sépare la cellule de son milieu extérieur et contrôle les échanges grâce à une bicouche phospholipidique.",
+    keyPoints: [
+      "Bicouche lipidique : têtes hydrophiles vers l'extérieur, queues hydrophobes à l'intérieur.",
+      "Protéines transmembranaires : assurent le transport spécifique et la signalisation.",
+      "Perméabilité sélective : petites molécules apolaires passent librement, ions nécessitent des canaux."
+    ],
+    remember: [
+      "Mosaïque fluide = lipides + protéines en mouvement.",
+      "Transport passif = sans ATP (suit le gradient).",
+      "Transport actif = avec ATP (contre le gradient)."
+    ],
+    examTip: "Ne confonds pas diffusion facilitée (passive, avec protéine) et transport actif (consomme de l'ATP).",
+    checkedPoints: [],
+    flashcards: [
+      { front: "Quel est le rôle principal de la membrane plasmique ?", back: "Délimiter la cellule et contrôler les échanges avec le milieu extérieur." },
+      { front: "Le transport actif consomme-t-il de l'ATP ?", back: "Oui, car il va contre le gradient de concentration." }
+    ],
+    quiz: [
+      {
+        question: "Quelle partie d'un phospholipide est hydrophobe ?",
+        options: ["La tête polaire", "Les queues d'acides gras", "Le cholestérol uniquement", "Les glucides"],
+        answer: 1,
+        explanation: "Les queues d'acides gras sont apolaires (hydrophobes) et se regroupent au cœur de la membrane."
+      }
+    ]
+  }
+];
 
-function getAllQuestions() {
-  const imported = Array.isArray(state.importedQuestions) ? state.importedQuestions : [];
-  return [...BASE_QUESTIONS, ...imported];
-}
-
-function defaultState() {
+function getDefaultState() {
   return {
     xp: 0,
-    importedChapters: [],
-    importedQuestions: [],
-    importedFlashcards: [],
-    ficheIndex: 0,
-    flashcardIndex: 0,
-    masteredFlashcardKeys: [],
-    seriesOrder: shuffleArray(BASE_QUESTIONS.map((q) => q.id)),
-    currentIndex: 0,
-    answeredIds: [],
-    correctIds: []
+    streak: 1,
+    quizTotal: 0,
+    quizCorrect: 0,
+    fcReviewed: 0,
+    chapters: [...DEFAULT_CHAPTERS]
   };
 }
 
+let state = loadState();
+let currentFicheId = null;
+let quizState = { index: 0, answered: false, questions: [] };
+let fcState = { index: 0, flipped: false, cards: [] };
+
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("studyflow_biocell_v1");
-    if (!raw) return defaultState();
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw);
-
-    const importedChapters = Array.isArray(parsed.importedChapters) ? parsed.importedChapters : [];
-    const importedQuestions = Array.isArray(parsed.importedQuestions) ? parsed.importedQuestions : [];
-    const importedFlashcards = Array.isArray(parsed.importedFlashcards) ? parsed.importedFlashcards : [];
-    const masteredFlashcardKeys = Array.isArray(parsed.masteredFlashcardKeys) ? parsed.masteredFlashcardKeys : [];
-
-    const allQuestions = [...BASE_QUESTIONS, ...importedQuestions];
-    const validIds = new Set(allQuestions.map((q) => q.id));
-
-    let filteredOrder = Array.isArray(parsed.seriesOrder)
-      ? parsed.seriesOrder.filter((id) => validIds.has(id))
-      : [];
-
-    if (filteredOrder.length !== allQuestions.length) {
-      filteredOrder = shuffleArray(allQuestions.map((q) => q.id));
+    if (!parsed.chapters || !Array.isArray(parsed.chapters)) {
+      parsed.chapters = [...DEFAULT_CHAPTERS];
     }
-
-    const maxFicheIdx = Math.max(importedChapters.length - 1, 0);
-    const maxFcIdx = Math.max(importedFlashcards.length - 1, 0);
-
-    return {
-      xp: Number(parsed.xp) || 0,
-      importedChapters,
-      importedQuestions,
-      importedFlashcards,
-      ficheIndex: Math.min(Number(parsed.ficheIndex) || 0, maxFicheIdx),
-      flashcardIndex: Math.min(Number(parsed.flashcardIndex) || 0, maxFcIdx),
-      masteredFlashcardKeys,
-      seriesOrder: filteredOrder,
-      currentIndex: Math.min(Number(parsed.currentIndex) || 0, Math.max(filteredOrder.length - 1, 0)),
-      answeredIds: Array.isArray(parsed.answeredIds) ? parsed.answeredIds : [],
-      correctIds: Array.isArray(parsed.correctIds) ? parsed.correctIds : []
-    };
+    return parsed;
   } catch (e) {
-    return defaultState();
+    return getDefaultState();
   }
 }
 
@@ -75,800 +67,493 @@ function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-function shuffleArray(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function normalizeText(str) {
-  return String(str || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function getFlashcardKey(fc, idx) {
-  return `${idx}:${fc.chapter || ""}:${fc.front}`;
-}
-
-function getSeriesQuestions() {
-  const all = getAllQuestions();
-  const mapById = new Map(all.map((q) => [q.id, q]));
-  return state.seriesOrder.map((id) => mapById.get(id)).filter(Boolean);
-}
-
-function getCurrentQuestion() {
-  const series = getSeriesQuestions();
-  return series[state.currentIndex] || series[0];
-}
-
-function formatSeconds(sec) {
-  const m = String(Math.floor(sec / 60)).padStart(2, "0");
-  const s = String(sec % 60).padStart(2, "0");
-  return `${m}:${s}`;
-}
-
-function startBrainPause() {
-  const panel = document.getElementById("pausePanel");
-  panel.style.display = "block";
-  pauseSecondsLeft = 120;
-  document.getElementById("pauseTimerText").textContent = `Pause active : ${formatSeconds(pauseSecondsLeft)}`;
-  if (pauseInterval) clearInterval(pauseInterval);
-  pauseInterval = setInterval(() => {
-    if (pauseSecondsLeft > 0) {
-      pauseSecondsLeft--;
-      document.getElementById("pauseTimerText").textContent = `Pause active : ${formatSeconds(pauseSecondsLeft)}`;
-    } else {
-      clearInterval(pauseInterval);
-      document.getElementById("pauseTimerText").textContent = "Pause terminée (00:00) — tu peux valider !";
-    }
-  }, 1000);
-}
-
-function completeBrainPause() {
-  if (pauseInterval) clearInterval(pauseInterval);
-  state.xp += 10;
+function addXP(amount) {
+  state.xp += amount;
   saveState();
-  updateHUD();
-  document.getElementById("pausePanel").style.display = "none";
-  document.getElementById("pauseMsg").textContent = "Bien joué : +10 XP ajoutés après ta pause cerveau.";
+  updateHeadersAndStats();
 }
 
-/* ---------- FICHES ---------- */
+function switchTab(tab) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  document.querySelectorAll(".bottom-nav button").forEach((b) => b.classList.remove("active"));
 
-function renderFiches() {
-  const container = document.getElementById("fichesContainer");
-  if (!container) return;
+  const screen = document.getElementById(`screen-${tab}`);
+  const navBtn = document.getElementById(`nav-${tab}`);
+  if (screen) screen.classList.add("active");
+  if (navBtn) navBtn.classList.add("active");
 
-  const chapters = Array.isArray(state.importedChapters) ? state.importedChapters : [];
-  if (chapters.length === 0) {
-    container.innerHTML = `
-      <h2 class="card-title">Fiches de révision BUT GB SEE</h2>
-      <p class="card-sub">Aucune fiche enregistrée pour le moment. Importe un chapitre dans l'onglet <strong>Importer</strong> pour afficher ici sa synthèse, ses points clés et les compléments du programme BUT GB SEE.</p>
-      <button type="button" class="btn-inline primary-sm" onclick="switchTab('import')">Aller à l'onglet Importer</button>
-    `;
+  if (tab === "fiches") {
+    closeFicheDetail();
+    renderFichesList();
+  } else if (tab === "quiz") {
+    populateChapterFilters();
+    resetQuiz();
+  } else if (tab === "flashcards") {
+    populateChapterFilters();
+    resetFlashcards();
+  }
+  updateHeadersAndStats();
+  window.scrollTo(0, 0);
+}
+
+function updateHeadersAndStats() {
+  const level = Math.floor(state.xp / 100) + 1;
+  document.getElementById("header-xp").textContent = `${state.xp} XP`;
+  document.getElementById("home-xp").textContent = state.xp;
+  document.getElementById("home-streak").textContent = state.streak;
+  document.getElementById("home-chapters").textContent = state.chapters.length;
+
+  document.getElementById("stat-xp").textContent = state.xp;
+  document.getElementById("stat-level").textContent = level;
+  document.getElementById("stat-chapters").textContent = state.chapters.length;
+  document.getElementById("stat-quiz-total").textContent = state.quizTotal;
+  document.getElementById("stat-quiz-correct").textContent = state.quizCorrect;
+  document.getElementById("stat-fc-reviewed").textContent = state.fcReviewed;
+}
+
+/* ====== FICHES : LISTE (Titre + Ressource) -> DETAIL ====== */
+function renderFichesList() {
+  const container = document.getElementById("fiches-list");
+  if (!state.chapters.length) {
+    container.innerHTML = `<div class="card"><p class="muted">Aucune fiche pour l'instant. Va dans <strong>Import</strong> pour ajouter ton premier cours.</p></div>`;
     return;
   }
 
-  if (state.ficheIndex >= chapters.length) {
-    state.ficheIndex = 0;
-  }
-
-  const chapter = chapters[state.ficheIndex];
-  const fiche = chapter.fiche || {};
-  const summary = fiche.summary ? String(fiche.summary) : "Aucune synthèse fournie pour ce chapitre.";
-  const keyPoints = Array.isArray(fiche.keyPoints) ? fiche.keyPoints : [];
-  const complements = Array.isArray(fiche.programComplements) ? fiche.programComplements : [];
-
-  const selectorHtml = chapters.length > 1
-    ? `<select onchange="selectFicheChapter(this.value)" aria-label="Choisir un chapitre">
-        ${chapters.map((c, idx) => `<option value="${idx}" ${idx === state.ficheIndex ? "selected" : ""}>${idx + 1}. ${c.title}</option>`).join("")}
-      </select>`
-    : "";
-
-  const keyPointsHtml = keyPoints.length > 0
-    ? `<ul class="fiche-list">${keyPoints.map((pt) => `<li>${pt}</li>`).join("")}</ul>`
-    : `<p style="margin:0;color:var(--muted);font-size:0.92rem;">Aucun point clé listé.</p>`;
-
-  const complementsHtml = complements.length > 0
-    ? `<ul class="fiche-list">${complements.map((comp) => `<li>${comp}</li>`).join("")}</ul>`
-    : `<p style="margin:0;color:var(--muted);font-size:0.92rem;">Aucun complément programme ajouté.</p>`;
-
-  container.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-      <div>
-        <span class="tag">Fiche ${state.ficheIndex + 1} / ${chapters.length}</span>
-        <span class="tag cyan-tag">Programme BUT GB SEE</span>
-      </div>
-      <button type="button" class="btn-inline" onclick="deleteCurrentChapter()" style="padding:6px 10px;font-size:0.82rem;">Supprimer ce chapitre</button>
-    </div>
-
-    ${selectorHtml}
-
-    <h2 class="card-title" style="margin-top:8px;">${chapter.title}</h2>
-
-    <div class="fiche-section">
-      <div class="fiche-section-title">Synthèse du cours</div>
-      <p style="margin:0;line-height:1.55;">${summary}</p>
-    </div>
-
-    <div class="fiche-section">
-      <div class="fiche-section-title">Points clés à retenir</div>
-      ${keyPointsHtml}
-    </div>
-
-    <div class="fiche-section complement-box">
-      <div class="fiche-section-title">Compléments programme BUT GB SEE</div>
-      ${complementsHtml}
-    </div>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:14px;">
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="btn-inline" onclick="prevFiche()" ${state.ficheIndex === 0 ? "disabled" : ""}>Fiche précédente</button>
-        <button type="button" class="btn-inline" onclick="nextFiche()" ${chapters.length <= 1 ? "disabled" : ""}>Fiche suivante</button>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-inline primary-sm" onclick="switchTab('quiz')">S'entraîner au Quiz</button>
-        <button type="button" class="btn-inline" onclick="switchTab('flashcards')">Flashcards</button>
-      </div>
-    </div>
-  `;
+  container.innerHTML = state.chapters
+    .map((ch) => {
+      const resLabel = ch.resource && ch.resource.trim() ? ch.resource.trim() : "Ressource à définir";
+      const resClass = ch.resource && ch.resource.trim() ? "resource-badge" : "resource-badge empty";
+      return `
+        <div class="fiche-list-card" onclick="openFicheDetail('${escapeAttr(ch.id)}')">
+          <div class="fiche-list-info">
+            <span class="${resClass}">${escapeHtml(resLabel)}</span>
+            <div class="fiche-list-title">${escapeHtml(ch.title)}</div>
+          </div>
+          <div class="fiche-card-actions">
+            <button type="button" class="icon-btn" onclick="editResource(event, '${escapeAttr(ch.id)}')">Ressource</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
 }
 
-function selectFicheChapter(idx) {
-  state.ficheIndex = Number(idx) || 0;
-  saveState();
-  renderFiches();
-}
-
-function nextFiche() {
-  if (state.importedChapters.length === 0) return;
-  state.ficheIndex = (state.ficheIndex + 1) % state.importedChapters.length;
-  saveState();
-  renderFiches();
-}
-
-function prevFiche() {
-  if (state.ficheIndex > 0) {
-    state.ficheIndex--;
+function editResource(event, id) {
+  event.stopPropagation();
+  const ch = state.chapters.find((c) => c.id === id);
+  if (!ch) return;
+  const next = prompt("Ressource BUT GB associée à cette fiche :", ch.resource || "");
+  if (next !== null) {
+    ch.resource = next.trim();
     saveState();
-    renderFiches();
+    renderFichesList();
   }
 }
 
-function deleteCurrentChapter() {
-  if (state.importedChapters.length === 0) return;
-  const removed = state.importedChapters[state.ficheIndex];
-  const title = removed.title;
+function openFicheDetail(id) {
+  const ch = state.chapters.find((c) => c.id === id);
+  if (!ch) return;
+  currentFicheId = id;
+  if (!Array.isArray(ch.checkedPoints)) ch.checkedPoints = [];
 
-  state.importedChapters.splice(state.ficheIndex, 1);
-  state.importedQuestions = state.importedQuestions.filter((q) => q.chapter !== title);
-  state.importedFlashcards = state.importedFlashcards.filter((fc) => fc.chapter !== title);
+  document.getElementById("fiches-list-view").classList.add("hidden");
+  document.getElementById("fiches-detail-view").classList.remove("hidden");
 
-  const validIds = new Set(getAllQuestions().map((q) => q.id));
-  state.seriesOrder = state.seriesOrder.filter((id) => validIds.has(id));
-  if (state.seriesOrder.length === 0) {
-    state.seriesOrder = shuffleArray(getAllQuestions().map((q) => q.id));
-  }
-  state.currentIndex = Math.min(state.currentIndex, state.seriesOrder.length - 1);
-  state.ficheIndex = Math.max(0, Math.min(state.ficheIndex, state.importedChapters.length - 1));
-  state.flashcardIndex = 0;
+  const keyPoints = Array.isArray(ch.keyPoints) ? ch.keyPoints : [];
+  const checkedCount = ch.checkedPoints.length;
+  const pct = keyPoints.length ? Math.round((checkedCount / keyPoints.length) * 100) : 0;
 
-  saveState();
-  updateHUD();
-  renderFiches();
-}
+  const rememberList = Array.isArray(ch.remember) ? ch.remember : [];
+  const resLabel = ch.resource && ch.resource.trim() ? ch.resource.trim() : "Ressource à définir";
 
-/* ---------- QUIZ ---------- */
-
-function renderQuestion() {
-  const series = getSeriesQuestions();
-  const q = getCurrentQuestion();
-  selectedChoiceIndices = [];
-
-  const isMulti = q.type === "MCQ" && q.correct_indices.length > 1;
-  const typeLabel = q.type === "MCQ"
-    ? (isMulti ? "QCM (plusieurs réponses possibles)" : "QCM (1 réponse)")
-    : "Question à trous";
-
-  let bodyHtml = "";
-  if (q.type === "MCQ") {
-    bodyHtml = q.choices
-      .map((choice, idx) => {
-        const num = idx + 1;
-        return `<button type="button" class="choice-btn" id="choice-${num}" onclick="toggleChoice(${num})">${num}. ${choice}</button>`;
-      })
-      .join("");
-  } else {
-    bodyHtml = `<input type="text" id="fillInput" placeholder="Écris ta réponse ici..." autocomplete="off" />`;
-  }
-
-  document.getElementById("quizContainer").innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-      <div>
-        <span class="tag">Question ${state.currentIndex + 1} / ${series.length}</span>
-        <span class="tag">${typeLabel}</span>
+  document.getElementById("fiche-detail-content").innerHTML = `
+    <div class="fiche-hero">
+      <span class="resource-badge">${escapeHtml(resLabel)}</span>
+      <h2>${escapeHtml(ch.title)}</h2>
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span>Points maîtrisés</span>
+          <strong>${checkedCount} / ${keyPoints.length} (${pct}%)</strong>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${pct}%"></div>
+        </div>
       </div>
-      <span class="tag">${q.chapter ? q.chapter : `ID #${q.id}`}</span>
     </div>
-    <h2 class="card-title" style="line-height:1.45;margin-bottom:12px;">${q.question}</h2>
-    <div>${bodyHtml}</div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
-      <button type="button" class="btn-inline primary-sm" onclick="submitAnswer()">Valider</button>
-      <button type="button" class="btn-inline" onclick="prevQuestion()" ${state.currentIndex === 0 ? "disabled" : ""}>Précédente</button>
-      <button type="button" class="btn-inline" onclick="nextQuestion()">Suivante</button>
-    </div>
-    <div id="feedbackBox"></div>
-  `;
 
-  if (q.type === "FillInTheBlanks") {
-    const input = document.getElementById("fillInput");
-    if (input) {
-      input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") submitAnswer();
-      });
-    }
+    <div class="digest-block highlight">
+      <h3>⚡ L'essentiel en 30 secondes</h3>
+      <p>${escapeHtml(ch.summary || "Ajoute une synthèse dans ton JSON pour afficher ce bloc.")}</p>
+    </div>
+
+    <div class="digest-block">
+      <h3>🎯 Points clés à valider</h3>
+      ${keyPoints.length
+        ? keyPoints
+            .map((pt, idx) => {
+              const isDone = ch.checkedPoints.includes(idx);
+              return `
+                <div class="keypoint-item ${isDone ? "done" : ""}">
+                  <div class="keypoint-text">${escapeHtml(pt)}</div>
+                  <button type="button" class="btn-check-xp ${isDone ? "checked" : ""}" onclick="toggleKeyPoint('${escapeAttr(ch.id)}',${idx})">
+                    ${isDone ? "✓ Compris" : "Compris +5 XP"}
+                  </button>
+                </div>
+              `;
+            })
+            .join("")
+        : `<p class="muted">Aucun point clé renseigné.</p>`}
+    </div>
+
+    ${rememberList.length
+      ? `
+      <div class="digest-block">
+        <h3>🧠 À retenir par cœur</h3>
+        <ul style="padding-left:18px; display:flex; flex-direction:column; gap:6px;">
+          ${rememberList.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}
+        </ul>
+      </div>`
+      : ""}
+
+    ${ch.examTip
+      ? `
+      <div class="digest-block warning">
+        <h3>⚠️ Piège d'exam / Lien BUT GB</h3>
+        <p>${escapeHtml(ch.examTip)}</p>
+      </div>`
+      : ""}
+
+    <div class="action-row" style="margin-top:8px;">
+      <button type="button" class="btn-primary" onclick="launchChapterFlashcards('${escapeAttr(ch.id)}')">Flashcards (${(ch.flashcards || []).length})</button>
+      <button type="button" class="btn-secondary" onclick="launchChapterQuiz('${escapeAttr(ch.id)}')">Quiz (${(ch.quiz || []).length})</button>
+    </div>
+  `;
+  window.scrollTo(0, 0);
+}
+
+function toggleKeyPoint(chapterId, index) {
+  const ch = state.chapters.find((c) => c.id === chapterId);
+  if (!ch) return;
+  if (!Array.isArray(ch.checkedPoints)) ch.checkedPoints = [];
+
+  const pos = ch.checkedPoints.indexOf(index);
+  if (pos === -1) {
+    ch.checkedPoints.push(index);
+    addXP(5);
+  } else {
+    ch.checkedPoints.splice(pos, 1);
+    saveState();
+  }
+  openFicheDetail(chapterId);
+}
+
+function closeFicheDetail() {
+  currentFicheId = null;
+  document.getElementById("fiches-detail-view").classList.add("hidden");
+  document.getElementById("fiches-list-view").classList.remove("hidden");
+}
+
+function deleteCurrentFiche() {
+  if (!currentFicheId) return;
+  if (!confirm("Supprimer cette fiche définitivement ?")) return;
+  state.chapters = state.chapters.filter((c) => c.id !== currentFicheId);
+  saveState();
+  closeFicheDetail();
+  renderFichesList();
+  updateHeadersAndStats();
+}
+
+function launchChapterFlashcards(id) {
+  switchTab("flashcards");
+  const select = document.getElementById("fc-chapter-filter");
+  if (select) {
+    select.value = id;
+    resetFlashcards();
   }
 }
 
-function toggleChoice(num) {
-  const q = getCurrentQuestion();
-  const isMulti = q.correct_indices.length > 1;
-  const btn = document.getElementById(`choice-${num}`);
+function launchChapterQuiz(id) {
+  switchTab("quiz");
+  const select = document.getElementById("quiz-chapter-filter");
+  if (select) {
+    select.value = id;
+    resetQuiz();
+  }
+}
 
-  if (!isMulti) {
-    document.querySelectorAll(".choice-btn").forEach((b) => b.classList.remove("selected"));
-    selectedChoiceIndices = [num];
-    btn.classList.add("selected");
+/* ====== IMPORT & PROMPT ====== */
+function copyPrompt() {
+  const promptText = `Tu es un tuteur expert pour un étudiant en 1re année de BUT Génie Biologique (parcours SEE).
+À partir de la photo de cours jointe, crée une fiche de révision digeste et ludique au format JSON strict suivant :
+
+{
+  "title": "Titre court et clair du chapitre",
+  "resource": "Ex: R1.01 Biologie cellulaire",
+  "summary": "Synthèse ultra-claire en 2 à 3 phrases maximum.",
+  "keyPoints": [
+    "Point clé 1 (court, max 1 ligne)",
+    "Point clé 2",
+    "Point clé 3"
+  ],
+  "remember": [
+    "Définition ou formule courte à retenir par cœur"
+  ],
+  "examTip": "Un piège classique d'examen ou un lien concret avec le BUT GB SEE.",
+  "flashcards": [
+    { "front": "Question courte", "back": "Réponse concise" }
+  ],
+  "quiz": [
+    {
+      "question": "Question QCM",
+      "options": ["Choix A", "Choix B", "Choix C", "Choix D"],
+      "answer": 0,
+      "explanation": "Explication courte de la bonne réponse"
+    }
+  ]
+}
+
+IMPORTANT : Renvoie UNIQUEMENT le JSON dans un bloc de code Markdown (entouré de \`\`\`json et \`\`\`), sans aucun texte avant ni après, pour activer le bouton de copie rapide.`;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(promptText).then(() => {
+      setImportStatus("Prompt BUT GB SEE copié ! Envoie-le avec ta photo à ChatGPT ou Gemini.", false);
+    });
+  } else {
+    alert("Copie manuelle non supportée ici. Essaie depuis Safari.");
+  }
+}
+
+function importChapterJSON() {
+  const rawInput = document.getElementById("import-json").value.trim();
+  const manualResource = document.getElementById("import-resource").value.trim();
+
+  if (!rawInput) {
+    setImportStatus("Colle d'abord le JSON généré par l'IA.", true);
     return;
   }
 
-  if (selectedChoiceIndices.includes(num)) {
-    selectedChoiceIndices = selectedChoiceIndices.filter((x) => x !== num);
-    btn.classList.remove("selected");
-  } else {
-    selectedChoiceIndices.push(num);
-    selectedChoiceIndices.sort((a, b) => a - b);
-    btn.classList.add("selected");
-  }
-}
+  // Nettoie automatiquement les éventuelles balises ```json ... ```
+  const cleaned = rawInput
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
 
-function submitAnswer() {
-  const q = getCurrentQuestion();
-  const expectedText = q.correct_answers.join(" / ");
-
-  if (q.type === "MCQ") {
-    if (selectedChoiceIndices.length === 0) {
-      showFeedback("wrong", expectedText, "Sélectionne au moins une proposition avant de valider.", q);
+  try {
+    const data = JSON.parse(cleaned);
+    if (!data.title) {
+      setImportStatus("Le JSON doit contenir au minimum un champ \"title\".", true);
       return;
     }
 
-    const expected = [...q.correct_indices].sort((a, b) => a - b);
-    const chosen = [...selectedChoiceIndices].sort((a, b) => a - b);
+    const newChapter = {
+      id: "ch-" + Date.now(),
+      title: String(data.title),
+      resource: manualResource || (data.resource ? String(data.resource) : ""),
+      summary: data.summary ? String(data.summary) : "",
+      keyPoints: Array.isArray(data.keyPoints) ? data.keyPoints.map(String) : [],
+      remember: Array.isArray(data.remember) ? data.remember.map(String) : [],
+      examTip: data.examTip ? String(data.examTip) : "",
+      checkedPoints: [],
+      flashcards: Array.isArray(data.flashcards) ? data.flashcards : [],
+      quiz: Array.isArray(data.quiz) ? data.quiz : []
+    };
 
-    const isExact =
-      expected.length === chosen.length &&
-      expected.every((val, i) => val === chosen[i]);
+    state.chapters.unshift(newChapter);
+    addXP(20);
+    document.getElementById("import-json").value = "";
+    document.getElementById("import-resource").value = "";
+    setImportStatus(`✅ "${newChapter.title}" importée (+20 XP) !`, false);
+  } catch (e) {
+    setImportStatus("JSON invalide : vérifie que tu as bien copié tout le bloc entre { et }.", true);
+  }
+}
 
-    const hasCorrect = chosen.some((val) => expected.includes(val));
-    const hasWrong = chosen.some((val) => !expected.includes(val));
+function setImportStatus(msg, isError) {
+  const el = document.getElementById("import-status");
+  el.textContent = msg;
+  el.style.color = isError ? "var(--danger)" : "var(--success)";
+}
 
-    if (isExact) {
-      showFeedback("correct", expectedText, "", q);
-    } else if (hasCorrect && !hasWrong && expected.length > 1) {
-      showFeedback("partial", expectedText, "Réponse incomplète : il manque au moins une bonne option.", q);
-    } else {
-      showFeedback("wrong", expectedText, "", q);
+/* ====== FILTRES, QUIZ & FLASHCARDS ====== */
+function populateChapterFilters() {
+  const opts =
+    `<option value="all">Tous les chapitres</option>` +
+    state.chapters.map((c) => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.title)}</option>`).join("");
+
+  const qSel = document.getElementById("quiz-chapter-filter");
+  const fSel = document.getElementById("fc-chapter-filter");
+  if (qSel) {
+    const prev = qSel.value;
+    qSel.innerHTML = opts;
+    if (prev && [...qSel.options].some((o) => o.value === prev)) qSel.value = prev;
+  }
+  if (fSel) {
+    const prev = fSel.value;
+    fSel.innerHTML = opts;
+    if (prev && [...fSel.options].some((o) => o.value === prev)) fSel.value = prev;
+  }
+}
+
+function resetQuiz() {
+  const filter = document.getElementById("quiz-chapter-filter").value;
+  let pool = [];
+  state.chapters.forEach((c) => {
+    if (filter === "all" || c.id === filter) {
+      (c.quiz || []).forEach((q) => pool.push(q));
     }
+  });
+  quizState = { index: 0, answered: false, questions: pool };
+  renderQuiz();
+}
+
+function renderQuiz() {
+  const box = document.getElementById("quiz-container");
+  if (!quizState.questions.length) {
+    box.innerHTML = `<p class="muted">Aucune question disponible pour cette sélection.</p>`;
     return;
   }
-
-  const input = document.getElementById("fillInput");
-  const userVal = normalizeText(input ? input.value : "");
-  if (!userVal) {
-    showFeedback("wrong", expectedText, "Écris une réponse dans le champ avant de valider.", q);
-    return;
-  }
-
-  const expectedNorms = q.correct_answers.map(normalizeText);
-  if (expectedNorms.includes(userVal)) {
-    showFeedback("correct", expectedText, "", q);
-  } else {
-    showFeedback("wrong", expectedText, "", q);
-  }
-}
-
-function showFeedback(status, expectedText, detailText, q = getCurrentQuestion()) {
-  const alreadyAnswered = state.answeredIds.includes(q.id);
-
-  let borderColor = "var(--err)";
-  let title = "À revoir";
-
-  if (status === "correct") {
-    borderColor = "var(--ok)";
-    title = alreadyAnswered ? "Bonne réponse (déjà validée)" : "Bonne réponse (+15 XP)";
-    if (!alreadyAnswered) {
-      state.xp += 15;
-      state.answeredIds.push(q.id);
-      if (!state.correctIds.includes(q.id)) {
-        state.correctIds.push(q.id);
-      }
-      saveState();
-      updateHUD();
-    }
-  } else if (status === "partial") {
-    borderColor = "var(--partial)";
-    title = alreadyAnswered ? "Réponse partielle (déjà enregistrée)" : "Réponse partielle (+5 XP)";
-    if (!alreadyAnswered) {
-      state.xp += 5;
-      state.answeredIds.push(q.id);
-      saveState();
-      updateHUD();
-    }
-  }
-
-  const extraLine = detailText
-    ? `<br/><span style="color:var(--muted);font-size:0.86rem;">${detailText}</span>`
-    : "";
-
-  const justifLine = q.justification
-    ? `<br/><span style="color:var(--muted);font-size:0.86rem;">${q.justification}</span>`
-    : "";
-
-  document.getElementById("feedbackBox").innerHTML = `
-    <div class="feedback" style="border-left:4px solid ${borderColor}">
-      <strong>${title}</strong><br/>
-      <span>Réponse attendue : <strong>${expectedText}</strong></span>${extraLine}${justifLine}
-    </div>
-  `;
-}
-
-function nextQuestion() {
-  const series = getSeriesQuestions();
-  state.currentIndex = (state.currentIndex + 1) % series.length;
-  saveState();
-  renderQuestion();
-}
-
-function prevQuestion() {
-  if (state.currentIndex > 0) {
-    state.currentIndex--;
-    saveState();
-    renderQuestion();
-  }
-}
-
-/* ---------- FLASHCARDS ---------- */
-
-function renderFlashcards() {
-  const container = document.getElementById("flashcardsContainer");
-  if (!container) return;
-
-  const cards = Array.isArray(state.importedFlashcards) ? state.importedFlashcards : [];
-  if (cards.length === 0) {
-    container.innerHTML = `
-      <h2 class="card-title">Flashcards recto / verso</h2>
-      <p class="card-sub">Tu n'as encore aucune flashcard importée. Importe un chapitre JSON dans l'onglet <strong>Importer</strong> pour commencer à réviser ici.</p>
-      <button type="button" class="btn-inline primary-sm" onclick="switchTab('import')">Aller à l'onglet Importer</button>
+  if (quizState.index >= quizState.questions.length) {
+    box.innerHTML = `
+      <h3>Quiz terminé !</h3>
+      <p class="muted" style="margin:8px 0 14px;">Tu as parcouru les ${quizState.questions.length} question(s).</p>
+      <button type="button" class="btn-primary btn-full" onclick="resetQuiz()">Recommencer</button>
     `;
     return;
   }
 
-  if (state.flashcardIndex >= cards.length) {
-    state.flashcardIndex = 0;
+  const q = quizState.questions[quizState.index];
+  box.innerHTML = `
+    <p class="muted" style="margin-bottom:6px;">Question ${quizState.index + 1} / ${quizState.questions.length}</p>
+    <div class="quiz-question">${escapeHtml(q.question)}</div>
+    <div class="quiz-options">
+      ${(q.options || [])
+        .map((opt, idx) => `<button type="button" class="quiz-opt" id="q-opt-${idx}" onclick="answerQuiz(${idx})">${escapeHtml(opt)}</button>`)
+        .join("")}
+    </div>
+    <div id="quiz-feedback"></div>
+  `;
+}
+
+function answerQuiz(idx) {
+  if (quizState.answered) return;
+  quizState.answered = true;
+  const q = quizState.questions[quizState.index];
+  const isCorrect = idx === q.answer;
+
+  state.quizTotal += 1;
+  if (isCorrect) {
+    state.quizCorrect += 1;
+    addXP(10);
+  } else {
+    saveState();
+    updateHeadersAndStats();
   }
 
-  const fc = cards[state.flashcardIndex];
-  const key = getFlashcardKey(fc, state.flashcardIndex);
-  const isMastered = state.masteredFlashcardKeys.includes(key);
+  const chosen = document.getElementById(`q-opt-${idx}`);
+  const right = document.getElementById(`q-opt-${q.answer}`);
+  if (chosen) chosen.classList.add(isCorrect ? "correct" : "wrong");
+  if (right) right.classList.add("correct");
 
-  const sideLabel = flashcardFlipped ? "Verso — Réponse" : "Recto — Question / Notion";
-  const contentText = flashcardFlipped ? fc.back : fc.front;
-  const hintText = flashcardFlipped
-    ? "Clique sur la carte pour revenir au recto."
-    : "Clique sur la carte pour révéler la réponse.";
-
-  container.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-      <div>
-        <span class="tag">Carte ${state.flashcardIndex + 1} / ${cards.length}</span>
-        ${isMastered ? `<span class="tag ok-tag">Maîtrisée</span>` : ""}
-      </div>
-      <span class="tag">${fc.chapter || "Chapitre importé"}</span>
+  document.getElementById("quiz-feedback").innerHTML = `
+    <div class="quiz-feedback">
+      <strong>${isCorrect ? "Bonne réponse ! (+10 XP)" : "Pas tout à fait."}</strong><br />
+      ${escapeHtml(q.explanation || "")}
+      <button type="button" class="btn-primary btn-full" style="margin-top:10px;" onclick="nextQuizQuestion()">Suivante</button>
     </div>
+  `;
+}
 
-    <div class="flashcard-stage ${flashcardFlipped ? "is-flipped" : ""}" onclick="flipFlashcard()">
-      <div class="flashcard-side-label">${sideLabel}</div>
-      <div class="flashcard-content">${contentText}</div>
-      <div class="flashcard-hint">${hintText}</div>
+function nextQuizQuestion() {
+  quizState.index += 1;
+  quizState.answered = false;
+  renderQuiz();
+}
+
+function resetFlashcards() {
+  const filter = document.getElementById("fc-chapter-filter").value;
+  let pool = [];
+  state.chapters.forEach((c) => {
+    if (filter === "all" || c.id === filter) {
+      (c.flashcards || []).forEach((fc) => pool.push(fc));
+    }
+  });
+  fcState = { index: 0, flipped: false, cards: pool };
+  renderFlashcards();
+}
+
+function renderFlashcards() {
+  const box = document.getElementById("flashcards-container");
+  if (!fcState.cards.length) {
+    box.innerHTML = `<div class="card"><p class="muted">Aucune flashcard pour cette sélection.</p></div>`;
+    return;
+  }
+  const card = fcState.cards[fcState.index];
+  box.innerHTML = `
+    <p class="muted" style="margin-bottom:8px;">Carte ${fcState.index + 1} / ${fcState.cards.length} (touche pour retourner)</p>
+    <div class="flashcard-box" onclick="flipFlashcard()">
+      <div class="flashcard-side">${fcState.flipped ? "Réponse" : "Question"}</div>
+      <div class="flashcard-text">${escapeHtml(fcState.flipped ? card.back : card.front)}</div>
     </div>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-inline primary-sm" onclick="flipFlashcard()">Retourner</button>
-        <button type="button" class="btn-inline warn-sm" onclick="markFlashcardReview()">À revoir</button>
-        <button type="button" class="btn-inline ok-sm" onclick="markFlashcardMastered()">Maîtrisée (+5 XP)</button>
-      </div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="btn-inline" onclick="prevFlashcard()" ${state.flashcardIndex === 0 ? "disabled" : ""}>Précédente</button>
-        <button type="button" class="btn-inline" onclick="nextFlashcard()">Suivante</button>
-      </div>
+    <div class="action-row">
+      <button type="button" class="btn-secondary" onclick="prevFlashcard()">← Précédente</button>
+      <button type="button" class="btn-primary" onclick="nextFlashcard()">Suivante (+5 XP)</button>
     </div>
   `;
 }
 
 function flipFlashcard() {
-  flashcardFlipped = !flashcardFlipped;
-  renderFlashcards();
-}
-
-function nextFlashcard() {
-  const cards = state.importedFlashcards;
-  if (cards.length === 0) return;
-  state.flashcardIndex = (state.flashcardIndex + 1) % cards.length;
-  flashcardFlipped = false;
-  saveState();
+  fcState.flipped = !fcState.flipped;
   renderFlashcards();
 }
 
 function prevFlashcard() {
-  if (state.flashcardIndex > 0) {
-    state.flashcardIndex--;
-    flashcardFlipped = false;
-    saveState();
-    renderFlashcards();
-  }
+  if (!fcState.cards.length) return;
+  fcState.index = (fcState.index - 1 + fcState.cards.length) % fcState.cards.length;
+  fcState.flipped = false;
+  renderFlashcards();
 }
 
-function markFlashcardMastered() {
-  const cards = state.importedFlashcards;
-  if (cards.length === 0) return;
-
-  const fc = cards[state.flashcardIndex];
-  const key = getFlashcardKey(fc, state.flashcardIndex);
-  if (!state.masteredFlashcardKeys.includes(key)) {
-    state.masteredFlashcardKeys.push(key);
-    state.xp += 5;
-  }
-  saveState();
-  updateHUD();
-  nextFlashcard();
+function nextFlashcard() {
+  if (!fcState.cards.length) return;
+  state.fcReviewed += 1;
+  addXP(5);
+  fcState.index = (fcState.index + 1) % fcState.cards.length;
+  fcState.flipped = false;
+  renderFlashcards();
 }
 
-function markFlashcardReview() {
-  const cards = state.importedFlashcards;
-  if (cards.length === 0) return;
-
-  const fc = cards[state.flashcardIndex];
-  const key = getFlashcardKey(fc, state.flashcardIndex);
-  state.masteredFlashcardKeys = state.masteredFlashcardKeys.filter((k) => k !== key);
-  saveState();
-  updateHUD();
-  nextFlashcard();
+/* ====== SAUVEGARDE & OUTILS ====== */
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "studyflow-backup.json";
+  a.click();
 }
 
-function resetFlashcardsProgress() {
-  state.masteredFlashcardKeys = [];
-  state.flashcardIndex = 0;
-  flashcardFlipped = false;
-  saveState();
-  updateHUD();
-  if (document.getElementById("screen-flashcards").classList.contains("active")) {
-    renderFlashcards();
-  }
-}
-
-/* ---------- IMPORT ---------- */
-
-function handlePhotoSelection(event) {
-  const files = Array.from(event.target.files || []);
-  if (files.length === 0) return;
-
-  selectedPhotoFiles = [...selectedPhotoFiles, ...files];
-  renderPhotoPreviews();
-  event.target.value = "";
-}
-
-function clearSelectedPhotos() {
-  selectedPhotoFiles = [];
-  renderPhotoPreviews();
-}
-
-function renderPhotoPreviews() {
-  const countEl = document.getElementById("photoCountText");
-  const gridEl = document.getElementById("photoPreviewGrid");
-
-  if (!countEl || !gridEl) return;
-
-  if (selectedPhotoFiles.length === 0) {
-    countEl.textContent = "Aucune photo sélectionnée pour le moment.";
-    gridEl.innerHTML = "";
-    return;
-  }
-
-  countEl.textContent = `${selectedPhotoFiles.length} photo(s) sélectionnée(s) prête(s) à être envoyée(s) avec le prompt.`;
-  gridEl.innerHTML = selectedPhotoFiles
-    .map((file) => {
-      const url = URL.createObjectURL(file);
-      return `<img src="${url}" alt="${file.name}" class="photo-thumb" />`;
-    })
-    .join("");
-}
-
-function getButGbPromptText() {
-  return [
-    "Tu es un assistant pédagogique spécialisé en 1re année de BUT Génie Biologique (parcours SEE - Sciences de l'Environnement et de l'Écotechnologie).",
-    "Analyse les photos de cours jointes et produis UNIQUEMENT un objet JSON valide (sans texte autour ni balises markdown) suivant exactement cette structure :",
-    JSON.stringify({
-      chapter: "Nom du chapitre",
-      fiche: {
-        summary: "Synthèse fidèle au cours",
-        keyPoints: ["Point clé 1 issu des photos", "Point clé 2"],
-        programComplements: ["Élément manquant important du programme officiel BUT GB SEE"]
-      },
-      questions: [
-        {
-          type: "MCQ",
-          question: "Énoncé précis aligné BUT GB SEE",
-          choices: ["Choix 1", "Choix 2", "Choix 3", "Choix 4"],
-          correct_indices: [1],
-          correct_answers: ["Choix 1"],
-          justification: "Explication claire reliant le cours et le programme BUT GB SEE."
-        },
-        {
-          type: "FillInTheBlanks",
-          question: "Question à réponse courte ou terme clé",
-          correct_answers: ["Réponse attendue"],
-          justification: "Explication courte."
-        }
-      ],
-      flashcards: [
-        {
-          front: "Question ou notion recto",
-          back: "Réponse précise verso"
-        }
-      ]
-    }, null, 2),
-    "Règles : reste strictement fidèle aux photos sans inventer de faits contradictoires, signale si un passage est illisible, et ajoute dans programComplements les notions essentielles du programme BUT GB SEE absentes des photos."
-  ].join("\n\n");
-}
-
-async function copyButGbPrompt() {
-  const promptText = getButGbPromptText();
-  const statusEl = document.getElementById("promptCopyStatus");
-
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(promptText);
-      statusEl.innerHTML = `<div class="feedback" style="border-left:4px solid var(--ok)">Prompt BUT GB SEE copié ! Envoie tes photos avec ce prompt, puis colle le JSON obtenu ci-dessous.</div>`;
-      return;
-    }
-  } catch (e) {
-    // Fallback
-  }
-
-  statusEl.innerHTML = `
-    <div class="feedback" style="border-left:4px solid var(--partial)">
-      <strong>Copie automatique indisponible : copie le prompt ci-dessous manuellement :</strong>
-      <textarea rows="8" readonly>${promptText}</textarea>
-    </div>
-  `;
-}
-
-function setImportFeedback(ok, message) {
-  const color = ok ? "var(--ok)" : "var(--err)";
-  document.getElementById("importFeedback").innerHTML = `
-    <div class="feedback" style="border-left:4px solid ${color}">${message}</div>
-  `;
-}
-
-function clearImportInput() {
-  document.getElementById("importJsonInput").value = "";
-  document.getElementById("importFeedback").innerHTML = "";
-}
-
-function fillImportExample() {
-  const sample = {
-    chapter: "Bio Cell — Exemple",
-    fiche: {
-      summary: "Synthèse du chapitre importé.",
-      keyPoints: ["Point clé du cours", "Notion essentielle BUT GB SEE"],
-      programComplements: ["Complément du programme officiel BUT GB SEE"]
-    },
-    questions: [
-      {
-        type: "MCQ",
-        question: "Quelle structure délimite la cellule eucaryote du milieu extérieur ?",
-        choices: ["La membrane plasmique", "La paroi pectocellulosique uniquement", "Le nucléole"],
-        correct_indices: [1],
-        correct_answers: ["La membrane plasmique"],
-        justification: "La membrane plasmique est une bicouche lipidique commune à toutes les cellules."
-      }
-    ],
-    flashcards: [
-      {
-        front: "Rôle principal des mitochondries ?",
-        back: "Production d'ATP par phosphorylation oxydative."
-      }
-    ]
-  };
-  document.getElementById("importJsonInput").value = JSON.stringify(sample, null, 2);
-}
-
-function importChapterData() {
-  const raw = document.getElementById("importJsonInput").value.trim();
-  if (!raw) {
-    setImportFeedback(false, "Colle d'abord le texte JSON de ton chapitre avant de cliquer sur Importer.");
-    return;
-  }
-
-  let data;
-  try {
-    data = JSON.parse(raw);
-  } catch (err) {
-    setImportFeedback(false, "Format JSON invalide : vérifie que tu as bien copié tout le bloc du début à la fin.");
-    return;
-  }
-
-  const chapterTitle = String(data.chapter || `Chapitre #${state.importedChapters.length + 1}`).trim();
-  const existingIds = new Set(getAllQuestions().map((q) => q.id));
-  let nextNumericId = 1000 + state.importedQuestions.length;
-
-  const newQuestions = [];
-  if (Array.isArray(data.questions)) {
-    for (const item of data.questions) {
-      if (!item || !item.question || !Array.isArray(item.correct_answers) || item.correct_answers.length === 0) {
-        continue;
-      }
-      while (existingIds.has(nextNumericId)) nextNumericId++;
-      existingIds.add(nextNumericId);
-
-      const qType = item.type === "FillInTheBlanks" ? "FillInTheBlanks" : "MCQ";
-      newQuestions.push({
-        id: nextNumericId,
-        chapter: chapterTitle,
-        type: qType,
-        question: String(item.question),
-        choices: qType === "MCQ" && Array.isArray(item.choices) ? item.choices.map(String) : undefined,
-        correct_indices: qType === "MCQ" && Array.isArray(item.correct_indices) ? item.correct_indices.map(Number) : undefined,
-        correct_answers: item.correct_answers.map(String),
-        justification: item.justification ? String(item.justification) : null
-      });
-      nextNumericId++;
-    }
-  }
-
-  const newFlashcards = [];
-  if (Array.isArray(data.flashcards)) {
-    for (const fc of data.flashcards) {
-      if (fc && fc.front && fc.back) {
-        newFlashcards.push({
-          chapter: chapterTitle,
-          front: String(fc.front),
-          back: String(fc.back)
-        });
-      }
-    }
-  }
-
-  if (!data.fiche && newQuestions.length === 0 && newFlashcards.length === 0) {
-    setImportFeedback(false, "Aucune fiche, question ou flashcard valide détectée dans ce bloc.");
-    return;
-  }
-
-  state.importedChapters.push({
-    title: chapterTitle,
-    fiche: data.fiche || null,
-    importedAt: new Date().toISOString()
-  });
-  state.ficheIndex = state.importedChapters.length - 1;
-
-  if (newQuestions.length > 0) {
-    state.importedQuestions.push(...newQuestions);
-    state.seriesOrder.push(...newQuestions.map((q) => q.id));
-  }
-
-  if (newFlashcards.length > 0) {
-    state.importedFlashcards.push(...newFlashcards);
-  }
-
-  saveState();
-  updateHUD();
-  setImportFeedback(
-    true,
-    `Chapitre « ${chapterTitle} » importé : fiche disponible dans l'onglet Fiches, +${newQuestions.length} question(s) au quiz et +${newFlashcards.length} flashcard(s).`
-  );
-}
-
-/* ---------- HUD & NAVIGATION ---------- */
-
-function updateHUD() {
-  const series = getSeriesQuestions();
-  const dailyGoal = 10;
-  const reviewedCount = Math.min(state.answeredIds.length, dailyGoal);
-  const percent = Math.round((reviewedCount / dailyGoal) * 100);
-
-  document.getElementById("xpDisplay").innerHTML = `<span class="status-dot"></span><span>1j • ${state.xp} XP</span>`;
-  document.getElementById("statsXp").textContent = state.xp;
-  document.getElementById("statsAnswered").textContent = state.answeredIds.length;
-  document.getElementById("statsTotal").textContent = series.length;
-  document.getElementById("statsCorrect").textContent = state.correctIds.length;
-
-  const fcMasteredEl = document.getElementById("statsFlashcardsMastered");
-  const fcTotalEl = document.getElementById("statsFlashcardsTotal");
-  if (fcMasteredEl && fcTotalEl) {
-    fcMasteredEl.textContent = state.masteredFlashcardKeys.length;
-    fcTotalEl.textContent = state.importedFlashcards.length;
-  }
-
-  const statsChaptersEl = document.getElementById("statsChapters");
-  if (statsChaptersEl) {
-    statsChaptersEl.textContent = state.importedChapters.length;
-  }
-
-  const importSummaryEl = document.getElementById("importSummary");
-  if (importSummaryEl) {
-    importSummaryEl.textContent = `Contenu enregistré : ${state.importedChapters.length} chapitre(s) importé(s), ${state.importedQuestions.length} question(s) ajoutée(s), ${state.importedFlashcards.length} flashcard(s).`;
-  }
-
-  const fillEl = document.getElementById("goalProgressFill");
-  const notionsEl = document.getElementById("goalNotionsText");
-  const percentEl = document.getElementById("goalPercentText");
-  if (fillEl && notionsEl && percentEl) {
-    fillEl.style.width = `${percent}%`;
-    notionsEl.textContent = `${reviewedCount} / ${dailyGoal} notions revues`;
-    percentEl.textContent = `${percent} %`;
-  }
-}
-
-function switchTab(tab) {
-  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
-  document.querySelectorAll("nav.bottom-nav button").forEach((b) => b.classList.remove("active"));
-  document.getElementById(`screen-${tab}`).classList.add("active");
-  document.getElementById(`nav-${tab}`).classList.add("active");
-  updateHUD();
-  if (tab === "fiches") renderFiches();
-  if (tab === "quiz") renderQuestion();
-  if (tab === "flashcards") {
-    flashcardFlipped = false;
-    renderFlashcards();
-  }
-}
-
-function restartSeries(shuffle = true) {
-  const ids = getAllQuestions().map((q) => q.id);
-  state.seriesOrder = shuffle ? shuffleArray(ids) : ids;
-  state.currentIndex = 0;
-  state.answeredIds = [];
-  state.correctIds = [];
-  saveState();
-  updateHUD();
-  if (document.getElementById("screen-quiz").classList.contains("active")) {
-    renderQuestion();
-  }
-}
-
-function resetAll() {
+function resetAllData() {
+  if (!confirm("Effacer toutes les fiches et ton XP sur cet appareil ?")) return;
   localStorage.removeItem(STORAGE_KEY);
-  localStorage.removeItem("studyflow_biocell_v1");
-  state = defaultState();
-  flashcardFlipped = false;
+  state = getDefaultState();
   saveState();
-  updateHUD();
-  if (document.getElementById("screen-fiches").classList.contains("active")) {
-    renderFiches();
-  }
-  if (document.getElementById("screen-quiz").classList.contains("active")) {
-    renderQuestion();
-  }
-  if (document.getElementById("screen-flashcards").classList.contains("active")) {
-    renderFlashcards();
-  }
+  updateHeadersAndStats();
+  renderFichesList();
 }
 
-updateHUD();
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escapeAttr(str) {
+  return String(str).replace(/'/g, "\\'");
+}
+
+// Initialisation
+updateHeadersAndStats();
+renderFichesList();
+populateChapterFilters();
