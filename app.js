@@ -639,7 +639,7 @@ function getButGbPromptText() {
 
   return [
     "Tu es un assistant pédagogique spécialisé en 1re année de BUT Génie Biologique (parcours SEE - Sciences de l'Environnement et de l'Écotechnologie).",
-    "Analyse les photos de cours jointes et produis UNIQUEMENT un objet JSON valide (aucun texte avant ou après, aucune balise ```json) respectant exactement cette structure :",
+    "Analyse les photos de cours jointes et renvoie UNIQUEMENT un bloc de code JSON valide entouré de ```json et ``` (aucun texte avant ou après), afin de pouvoir utiliser le bouton Copier directement.",
     JSON.stringify(schemaExample, null, 2),
     [
       "Règles strictes :",
@@ -690,8 +690,15 @@ function setImportFeedback(ok, message) {
 }
 
 function clearImportInput() {
-  document.getElementById("importJsonInput").value = "";
-  document.getElementById("importFeedback").innerHTML = "";
+  const input = document.getElementById("importJsonInput");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  const feedback = document.getElementById("importFeedback");
+  if (feedback) {
+    feedback.innerHTML = "";
+  }
 }
 
 function fillImportExample() {
