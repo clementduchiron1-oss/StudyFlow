@@ -642,16 +642,18 @@ function getButGbPromptText() {
     "Analyse les photos de cours jointes et renvoie UNIQUEMENT un bloc de code JSON valide entouré de ```json et ``` (aucun texte avant ou après), afin de pouvoir utiliser le bouton Copier directement.",
     JSON.stringify(schemaExample, null, 2),
    [
-      "Règles strictes (mode Fiche de révision essentielle) :",
-      "- Objectif : court, complet et scannable. Regroupe les idées principales à connaître par cœur SANS recopier les détails secondaires ou longs exemples du cours.",
-      "- fiche.summary : 2 phrases max pour situer l'essentiel du chapitre.",
-      "- fiche.keyPoints : entre 5 et 8 points courts maximum (15 à 20 mots par point). Chaque point doit commencer par un mot-clé clair (ex. : Définition :, Rôle :, Mécanisme :, Formule :, À retenir :).",
-      "- Utilise des flèches (→) pour résumer les mécanismes ou cycles en 1 ligne (ex. : A → B → C).",
-      "- Si un schéma, graphique ou cycle est sur la photo, ajoute 1 seule ligne : \"[Voir schéma du cours : <sujet>] : ce qu'il montre en 1 phrase\".",
-      "- Pour les détails trop longs ou secondaires, ne les développe pas : mentionne juste qu'ils sont à revoir dans le cours.",
-      "- Reste strictement fidèle aux photos (n'invente rien). Si un passage est illisible, signale-le brièvement.",
-      "- Dans MCQ, vérifie que correct_indices et correct_answers désignent exactement la même bonne réponse.",
-      "- Dans programComplements, ajoute 1 à 2 notions majeures du programme BUT GB SEE si elles manquent vraiment."
+      "Règles strictes (Fiche structurée, ludique et orientée examens BUT GB SEE) :",
+      "- Filtre de pertinence : garde UNIQUEMENT ce qui est exigible en contrôle/partiel (définitions fondamentales, rôles, mécanismes, facteurs limitants, pièges classiques). Écarte anecdotes, exemples marginaux et détails de cours secondaires.",
+      "- Structure & ludisme : rends fiche.summary et fiche.keyPoints très visuels et aérés (sauts de ligne, puces courtes, emojis sobres et utiles : 🎯 objectif, 📌 définition, ⚙️ mécanisme, ⚠️ piège, 📊 schéma).",
+      "- fiche.summary : 2 lignes max → 🎯 Idée centrale + 📌 Enjeu écologique/biologique en 1 phrase.",
+      "- fiche.keyPoints : 4 à 6 blocs thématiques courts (max 15–20 mots par ligne). Regroupe par thème plutôt que d'éparpiller. Si schéma présent : 1 ligne 📊 [Voir schéma du cours : <titre>] + ce qu'il faut repérer.",
+      "- Chaînes de mécanismes : utilise → (ex. : Facteur A → Étape clé → Effet mesurable) sans réécrire tout le paragraphe.",
+      "- Flashcards (4 à 6 max, haute valeur) : INTERDIT de faire des cartes sur des détails mineurs, dates anecdotiques ou formulations de prof. Cible uniquement : (1) concept/terme fondamental, (2) piège classique de QCM, (3) sens d'une flèche/mécanisme, (4) distinction entre 2 notions proches.",
+      "- QCM (MCQ) : questions de compréhension ou d'application (pas du par cœur trivial) ; vérifie que correct_indices et correct_answers correspondent exactement.",
+      "- Reste fidèle aux photos (signale brièvement tout passage illisible) ; dans programComplements, ajoute 1–2 notions majeures du programme BUT GB SEE vraiment manquantes.",
+      "- PRIORITÉ SURLIGNAGE : repère visuellement les passages surlignés, soulignés, encadrés ou annotés (flèches, étoiles) sur les photos. Ce sont les priorités n°1 à intégrer dans fiche.keyPoints, les QCM et les flashcards.",
+      "- Couleurs de surlignage (si discernables sans forcer) : traite les zones fluo/surlignées comme l'essentiel du chapitre ; si une couleur est ambiguë ou mal éclairée, ne l'invente pas, signale simplement qu'un repère visuel est présent.",
+      "- Équilibre anti-biais : garde quand même les 1–2 notions clés du programme BUT GB SEE manquantes dans programComplements, même si tu ne les as pas surlignées."
     ].join("\n")
   ].join("\n\n");
 }
