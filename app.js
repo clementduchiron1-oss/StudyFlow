@@ -647,7 +647,9 @@ function getButGbPromptText() {
       "- Si un passage est flou ou illisible, signale-le explicitement dans fiche.summary et flashcards sans deviner.",
       "- Utilise des flèches (→) pour les chaînes de mécanismes et garde des phrases courtes pour la lecture rapide.",
       "- Dans MCQ, vérifie que correct_indices et correct_answers désignent exactement la ou les mêmes bonnes réponses.",
-      "- Dans programComplements, ajoute uniquement les notions clés du programme BUT GB SEE qui complètent vraiment le cours."
+      "- Dans programComplements, ajoute uniquement les notions clés du programme BUT GB SEE qui complètent vraiment le cours.",
+      "- Si un schéma, graphique ou cycle apparaît sur la photo, ajoute dans fiche.keyPoints une ligne : \"[Voir schéma du cours : <titre/sujet>] : <ce qu'il montre en 1 phrase + axes/légendes clés>\".",
+      "- Pour les mécanismes ou cycles simples, résume-les en chaîne courte avec des flèches (ex. : Amidon → Glucose → Énergie) sans générer d'image ni de code SVG."
     ].join("\n")
   ].join("\n\n");
 }
