@@ -601,46 +601,61 @@ function renderPhotoPreviews() {
 }
 
 function getButGbPromptText() {
+  const schemaExample = {
+    chapter: "Nom du chapitre",
+    fiche: {
+      summary: "Synthèse structurée, fidèle aux photos, avec flèches (→) pour les mécanismes",
+      keyPoints: [
+        "Définition / notion clé 1 (terme exact + unité si applicable)",
+        "Mécanisme ou relation cause → effet issu des photos"
+      ],
+      programComplements: [
+        "Notion essentielle du programme officiel BUT GB SEE absente des photos"
+      ]
+    },
+    questions: [
+      {
+        type: "MCQ",
+        question: "Énoncé précis aligné BUT GB SEE",
+        choices: ["Choix A", "Choix B", "Choix C", "Choix D"],
+        correct_indices: [0],
+        correct_answers: ["Choix A"],
+        justification: "Explication claire reliant le cours et le programme BUT GB SEE."
+      },
+      {
+        type: "FillInTheBlanks",
+        question: "Question à réponse courte ou terme clé",
+        correct_answers: ["Réponse attendue"],
+        justification: "Explication courte et vérifiable."
+      }
+    ],
+    flashcards: [
+      {
+        front: "Question ou notion recto (1 idée par carte)",
+        back: "Réponse précise verso + repère (→ ou formule)"
+      }
+    ]
+  };
+
   return [
     "Tu es un assistant pédagogique spécialisé en 1re année de BUT Génie Biologique (parcours SEE - Sciences de l'Environnement et de l'Écotechnologie).",
-    "Analyse les photos de cours jointes et produis UNIQUEMENT un objet JSON valide (sans texte autour ni balises markdown) suivant exactement cette structure :",
-    JSON.stringify({
-      chapter: "Nom du chapitre",
-      fiche: {
-        summary: "Synthèse fidèle au cours",
-        keyPoints: ["Point clé 1 issu des photos", "Point clé 2"],
-        programComplements: ["Élément manquant important du programme officiel BUT GB SEE"]
-      },
-      questions: [
-        {
-          type: "MCQ",
-          question: "Énoncé précis aligné BUT GB SEE",
-          choices: ["Choix 1", "Choix 2", "Choix 3", "Choix 4"],
-          correct_indices: [1],
-          correct_answers: ["Choix 1"],
-          justification: "Explication claire reliant le cours et le programme BUT GB SEE."
-        },
-        {
-          type: "FillInTheBlanks",
-          question: "Question à réponse courte ou terme clé",
-          correct_answers: ["Réponse attendue"],
-          justification: "Explication courte."
-        }
-      ],
-      flashcards: [
-        {
-          front: "Question ou notion recto",
-          back: "Réponse précise verso"
-        }
-      ]
-    }, null, 2),
-    "Règles : reste strictement fidèle aux photos sans inventer de faits contradictoires, signale si un passage est illisible, et ajoute dans programComplements les notions essentielles du programme BUT GB SEE absentes des photos."
+    "Analyse les photos de cours jointes et produis UNIQUEMENT un objet JSON valide (aucun texte avant ou après, aucune balise ```json) respectant exactement cette structure :",
+    JSON.stringify(schemaExample, null, 2),
+    [
+      "Règles strictes :",
+      "- Reste fidèle aux photos : n'invente aucun chiffre, espèce, réaction ou fait absent.",
+      "- Si un passage est flou ou illisible, signale-le explicitement dans fiche.summary et flashcards sans deviner.",
+      "- Utilise des flèches (→) pour les chaînes de mécanismes et garde des phrases courtes pour la lecture rapide.",
+      "- Dans MCQ, vérifie que correct_indices et correct_answers désignent exactement la ou les mêmes bonnes réponses.",
+      "- Dans programComplements, ajoute uniquement les notions clés du programme BUT GB SEE qui complètent vraiment le cours."
+    ].join("\n")
   ].join("\n\n");
 }
 
 async function copyButGbPrompt() {
   const promptText = getButGbPromptText();
   const statusEl = document.getElementById("promptCopyStatus");
+  if (!statusEl) return;
 
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -649,13 +664,18 @@ async function copyButGbPrompt() {
       return;
     }
   } catch (e) {
-    // Fallback
+    // Fallback manuel si le presse-papier est bloqué
   }
+
+  const safePromptText = promptText
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 
   statusEl.innerHTML = `
     <div class="feedback" style="border-left:4px solid var(--partial)">
       <strong>Copie automatique indisponible : copie le prompt ci-dessous manuellement :</strong>
-      <textarea rows="8" readonly>${promptText}</textarea>
+      <textarea rows="8" readonly>${safePromptText}</textarea>
     </div>
   `;
 }
